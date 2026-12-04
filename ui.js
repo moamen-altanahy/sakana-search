@@ -119,7 +119,7 @@ function renderCompare() {
     <div class="khead"><b>${l.neighbourhood} · ${l.room_type === 'Entire home/apt' ? 'شقة كاملة' : l.room_type}</b><button class="mini" data-drop="${l.id}">شيل</button></div>
     <img class="cmpimg" src="${l.picture_url}" alt="">
     <div class="cmprow"><span>السعر لليلة</span><b>${money(l.price)}</b></div>
-    <div class="cmprow"><span>إجمالي ${c.nights} ليالي</span><b>${money(l.stay_total)}</b>${l.stay_total === cheapest && c.listings.length > 1 ? '<i class="tag good">الأرخص</i>' : ''}</div>
+    <div class="cmprow"><span>إجمالي ${Math.max(c.nights, l.minimum_nights)} ليالي${l.minimum_nights > c.nights ? ' (أقل إقامة)' : ''}</span><b>${money(l.stay_total)}${l.stay_total === cheapest && c.listings.length > 1 ? ' <i class="tag good">الأرخص</i>' : ''}</b></div>
     <div class="cmprow"><span>للفرد لليلة</span><b>${money(l.per_guest)}</b></div>
     <div class="cmprow"><span>التقييم</span><b>${l.rating || 'بدون'}</b></div>
     <div class="cmprow"><span>يستوعب</span><b>${l.accommodates} ضيف</b></div>
