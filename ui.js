@@ -1,0 +1,240 @@
+const app = document.getElementById('app');
+const VISITOR_KEY = 'sakana_visitor_v1';
+const API_BASE = location.hostname.endsWith('github.io') ? 'https://sakana-search.vercel.app' : '';
+
+const state = {
+  tab: 'search',
+  meta: null,
+  filters: { district: 'all', min: '', max: '', guests: '', room_type: 'all', superhost: false, sort: 'price_asc', q: '' },
+  page: 1,
+  result: null,
+  compare: [],
+  nights: 7,
+  comparison: null,
+  shortlist: null,
+  stats: null,
+  error: '',
+  loading: false
+};
+
+function visitor() {
+  let v = localStorage.getItem(VISITOR_KEY);
+  if (!v) { v = 'v-' + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem(VISITOR_KEY, v); }
+  return v;
+}
+const tl = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 }) + ' ₺';
+const money = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ₺';
+
+async function api(path, options) {
+  const res = await fetch(API_BASE + '/api/' + path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, options || {}));
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'خطأ في الاتصال');
+  return data;
+}
+function toast(msg) {
+  let el = document.querySelector('.toast');
+  if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 1800);
+}
+function queryString() {
+  const f = state.filters;
+  const p = new URLSearchParams();
+  if (f.district !== 'all') p.set('district', f.district);
+  if (f.min) p.set('min', f.min);
+  if (f.max) p.set('max', f.max);
+  if (f.guests) p.set('guests', f.guests);
+  if (f.room_type !== 'all') p.set('room_type', f.room_type);
+  if (f.superhost) p.set('superhost', '1');
+  if (f.q) p.set('q', f.q);
+  p.set('sort', f.sort);
+  p.set('page', state.page);
+  return p.toString();
+}
+function setTab(tab) {
+  state.tab = tab; state.error = '';
+  document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  render();
+  if (tab === 'compare') loadCompare();
+  if (tab === 'saved') loadShortlist();
+  if (tab === 'districts') loadStats();
+  window.scrollTo({ top: 0 });
+}
+
+function card(l) {
+  const inCompare = state.compare.includes(l.id);
+  const badge = l.vs_district === null ? '' : `<span class="tag ${l.vs_district <= 0 ? 'good' : 'warn'}">${l.vs_district > 0 ? '+' : ''}${l.vs_district}% عن وسيط ${l.neighbourhood}</span>`;
+  return `<article class="listing">
+    <img src="${l.picture_url}" alt="${l.name}" loading="lazy">
+    <div class="body">
+      <h3>${l.name || 'عقار'}</h3>
+      <div class="meta">${l.neighbourhood} · ${l.room_type === 'Entire home/apt' ? 'شقة كاملة' : l.room_type} · ${l.accommodates} ضيف · ${l.bedrooms || 1} غرفة</div>
+      <div class="meta">${l.rating ? '⭐ ' + l.rating + ' · ' + l.number_of_reviews + ' تقييم' : 'بدون تقييمات'} · أقل إقامة ${l.minimum_nights} ليلة</div>
+      <div class="row">
+        <div class="price">${money(l.price)}<small> / ليلة</small><br>${badge}</div>
+      </div>
+      <div class="row">
+        <button class="add" data-compare="${l.id}">${inCompare ? 'شيل من المقارنة' : 'قارن'}</button>
+        <button class="ghost" data-save="${l.id}">احفظ</button>
+      </div>
+    </div>
+  </article>`;
+}
+
+function renderSearch() {
+  const m = state.meta;
+  const r = state.result;
+  return `<div class="section-title"><h2>عقارات إسطنبول</h2><span>${m ? m.total + ' عقار حقيقي' : '...'}</span></div>
+  <div class="card">
+    <div class="grid2">
+      <div><label>الحي</label><select id="fDistrict"><option value="all">كل الأحياء</option>${(m ? m.districts : []).map(d => `<option value="${d.name}" ${state.filters.district === d.name ? 'selected' : ''}>${d.name} (${d.listings})</option>`).join('')}</select></div>
+      <div><label>نوع العقار</label><select id="fRoom"><option value="all">الكل</option>${(m ? m.room_types : []).map(t => `<option value="${t.room_type}" ${state.filters.room_type === t.room_type ? 'selected' : ''}>${t.room_type === 'Entire home/apt' ? 'شقة كاملة' : t.room_type} (${t.n})</option>`).join('')}</select></div>
+      <div><label>أقل سعر (₺)</label><input id="fMin" inputmode="numeric" value="${state.filters.min}"></div>
+      <div><label>أعلى سعر (₺)</label><input id="fMax" inputmode="numeric" value="${state.filters.max}"></div>
+      <div><label>عدد الضيوف</label><input id="fGuests" inputmode="numeric" value="${state.filters.guests}" placeholder="2"></div>
+      <div><label>بحث بالاسم</label><input id="fQ" value="${state.filters.q}" placeholder="sea view"></div>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="fSuper" ${state.filters.superhost ? 'checked' : ''} style="width:auto"> مضيف سوبر هوست فقط</label>
+    <button class="primary" id="apply">اعرض النتائج</button>
+  </div>
+  <div class="chips">${[['price_asc', 'الأرخص'], ['price_desc', 'الأغلى'], ['rating', 'الأعلى تقييماً'], ['reviews', 'الأكثر تقييمات'], ['guests', 'الأكبر للضيوف']].map(s => `<button class="chip ${state.filters.sort === s[0] ? 'active' : ''}" data-sort="${s[0]}">${s[1]}</button>`).join('')}</div>
+  ${state.loading ? '<div class="empty">جاري البحث…</div>' : ''}
+  ${r ? `<div class="section-title"><h2>النتائج</h2><span>${r.total} عقار · صفحة ${r.page} من ${r.pages || 1}</span></div>
+  <div class="listing-grid">${r.listings.map(card).join('') || '<div class="empty">مفيش نتائج بالفلاتر دي. وسّع المدى السعري.</div>'}</div>
+  <div class="pager">
+    <button class="ghost" id="prev" ${r.page <= 1 ? 'disabled' : ''}>السابق</button>
+    <span>${r.page} / ${r.pages || 1}</span>
+    <button class="ghost" id="next" ${r.page >= r.pages ? 'disabled' : ''}>التالي</button>
+  </div>` : ''}`;
+}
+
+function renderCompare() {
+  const c = state.comparison;
+  if (!state.compare.length) return `<div class="section-title"><h2>المقارنة</h2></div><div class="empty">اختار عقارين أو أكثر من تاب البحث واضغط "قارن".</div>`;
+  if (!c) return `<div class="section-title"><h2>المقارنة</h2></div><div class="empty">جاري التحميل…</div>`;
+  const rows = [['السعر لليلة', l => money(l.price)], ['إجمالي ' + c.nights + ' ليالي', l => money(l.stay_total)], ['للفرد لليلة', l => money(l.per_guest)], ['التقييم', l => l.rating || '—'], ['يستوعب', l => l.accommodates + ' ضيف'], ['غرف نوم', l => l.bedrooms || '—'], ['أقل إقامة', l => l.minimum_nights + ' ليلة'], ['وسيط الحي', l => tl(l.district_median)], ['الفرق عن الحي', l => (l.vs_district > 0 ? '+' : '') + l.vs_district + '%']];
+  return `<div class="section-title"><h2>المقارنة</h2><span>${c.listings.length} عقار</span></div>
+  <div class="card"><label>عدد الليالي</label><input id="nights" inputmode="numeric" value="${c.nights}"><button class="primary" id="recalc">احسب الإجمالي</button></div>
+  <div class="compare-wrap"><table class="compare">
+    <tr><th></th>${c.listings.map(l => `<th><img src="${l.picture_url}" alt=""><div class="cname">${l.neighbourhood}</div><button class="mini" data-drop="${l.id}">شيل</button></th>`).join('')}</tr>
+    ${rows.map(r => `<tr><td>${r[0]}</td>${c.listings.map(l => `<td>${r[1](l)}</td>`).join('')}</tr>`).join('')}
+  </table></div>`;
+}
+
+function renderSaved() {
+  const s = state.shortlist;
+  if (s === null) return `<div class="section-title"><h2>محفوظاتي</h2></div><div class="empty">جاري التحميل…</div>`;
+  return `<div class="section-title"><h2>محفوظاتي</h2><span>${s.length} عقار</span></div>
+  ${s.length ? s.map(l => `<div class="card">
+      <div class="khead"><b>${l.neighbourhood} · ${l.accommodates} ضيف</b><span class="tag">${money(l.price)} / ليلة</span></div>
+      <div class="kitems">${l.name || ''}</div>
+      <div class="kitems">${l.rating ? '⭐ ' + l.rating : 'بدون تقييم'} · إجمالي أسبوع ${money(l.price * Math.max(7, l.minimum_nights))}</div>
+      <div class="kactions"><button class="bad" data-save="${l.id}">شيل من المحفوظات</button></div>
+    </div>`).join('') : '<div class="empty">لسه مفيش عقارات محفوظة. اضغط "احفظ" على أي عقار.</div>'}`;
+}
+
+function renderDistricts() {
+  const s = state.stats;
+  if (!s) return `<div class="section-title"><h2>الأحياء</h2></div><div class="empty">جاري التحميل…</div>`;
+  const max = Math.max(...s.districts.map(d => d.median_price));
+  return `<div class="section-title"><h2>أرقام السوق</h2><span>محسوبة من ${s.overall.listings} عقار</span></div>
+  <div class="kpis">
+    <div class="kpi"><span>وسيط السعر لليلة</span><b>${tl(s.overall.median_price)}</b></div>
+    <div class="kpi"><span>متوسط السعر</span><b>${tl(s.overall.avg_price)}</b></div>
+    <div class="kpi"><span>سوبر هوست</span><b>${s.overall.superhosts}</b></div>
+    <div class="kpi"><span>متوسط أيام متاحة</span><b>${s.overall.avg_available_days}</b></div>
+  </div>
+  <div class="card">
+    <div class="section-title"><h2>وسيط السعر حسب الحي</h2><span>الأرخص أولاً</span></div>
+    ${s.districts.map(d => `<div class="drow"><span class="dname">${d.name}</span><span class="dbar"><i style="width:${Math.round(d.median_price / max * 100)}%"></i></span><b>${tl(d.median_price)}</b><small>${d.listings}</small></div>`).join('')}
+  </div>
+  <div class="card">
+    <div class="section-title"><h2>حسب نوع العقار</h2><span></span></div>
+    ${s.rooms.map(r => `<div class="top-item"><span>${r.room_type === 'Entire home/apt' ? 'شقة كاملة' : r.room_type}</span><b>${r.listings} · ${tl(r.avg_price)}</b></div>`).join('')}
+  </div>`;
+}
+
+function render() {
+  const views = { search: renderSearch, compare: renderCompare, saved: renderSaved, districts: renderDistricts };
+  app.innerHTML = (views[state.tab] || renderSearch)();
+  bind();
+}
+
+function bind() {
+  const apply = document.getElementById('apply');
+  if (apply) apply.onclick = () => {
+    state.filters.district = document.getElementById('fDistrict').value;
+    state.filters.room_type = document.getElementById('fRoom').value;
+    state.filters.min = document.getElementById('fMin').value.trim();
+    state.filters.max = document.getElementById('fMax').value.trim();
+    state.filters.guests = document.getElementById('fGuests').value.trim();
+    state.filters.q = document.getElementById('fQ').value.trim();
+    state.filters.superhost = document.getElementById('fSuper').checked;
+    state.page = 1;
+    loadListings();
+  };
+  document.querySelectorAll('[data-sort]').forEach(b => b.onclick = () => { state.filters.sort = b.dataset.sort; state.page = 1; loadListings(); });
+  const prev = document.getElementById('prev');
+  if (prev) prev.onclick = () => { state.page = Math.max(1, state.page - 1); loadListings(); };
+  const next = document.getElementById('next');
+  if (next) next.onclick = () => { state.page = state.page + 1; loadListings(); };
+  document.querySelectorAll('[data-compare]').forEach(b => b.onclick = () => {
+    const id = b.dataset.compare;
+    const i = state.compare.indexOf(id);
+    if (i >= 0) state.compare.splice(i, 1);
+    else if (state.compare.length >= 4) { toast('المقارنة بتشيل 4 عقارات بالكتير'); return; }
+    else state.compare.push(id);
+    state.comparison = null;
+    render();
+  });
+  document.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
+    try {
+      const r = await api('shortlist', { method: 'POST', body: JSON.stringify({ visitor: visitor(), listing_id: b.dataset.save }) });
+      toast(r.saved ? 'تم الحفظ' : 'اتشال من المحفوظات');
+      if (state.tab === 'saved') loadShortlist();
+    } catch (e) { toast(e.message); }
+  });
+  document.querySelectorAll('[data-drop]').forEach(b => b.onclick = () => {
+    state.compare = state.compare.filter(x => x !== b.dataset.drop);
+    state.comparison = null;
+    render(); loadCompare();
+  });
+  const recalc = document.getElementById('recalc');
+  if (recalc) recalc.onclick = () => { state.nights = document.getElementById('nights').value; loadCompare(); };
+}
+
+async function loadListings() {
+  state.loading = true; state.error = ''; render();
+  try { state.result = await api('listings?' + queryString()); } catch (e) { state.error = e.message; state.result = null; }
+  state.loading = false; render();
+}
+async function loadCompare() {
+  if (!state.compare.length) { state.comparison = null; render(); return; }
+  try { state.comparison = await api('compare?ids=' + state.compare.join(',') + '&nights=' + (state.nights || 7)); }
+  catch (e) { state.error = e.message; }
+  if (state.tab === 'compare') render();
+}
+async function loadShortlist() {
+  try { const d = await api('shortlist?visitor=' + encodeURIComponent(visitor())); state.shortlist = d.listings; }
+  catch (e) { state.shortlist = []; state.error = e.message; }
+  if (state.tab === 'saved') render();
+}
+async function loadStats() {
+  try { state.stats = await api('stats'); } catch (e) { state.error = e.message; }
+  if (state.tab === 'districts') render();
+}
+
+async function boot() {
+  try {
+    state.meta = await api('meta');
+  } catch (e) {
+    app.innerHTML = '<div class="empty">تعذر تحميل البيانات: ' + e.message + '</div>';
+    return;
+  }
+  render();
+  loadListings();
+  const t = new URLSearchParams(location.search).get('tab');
+  if (t && ['search', 'compare', 'saved', 'districts'].includes(t)) setTab(t);
+}
+document.querySelectorAll('#tabbar button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+boot();

@@ -1,0 +1,15 @@
+{
+  "name": "sakana-search",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sakana property search and compare over real Inside Airbnb Istanbul listings",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node server.js",
+    "test": "node --test tests/*.test.js",
+    "db:init": "node scripts/init-db.js",
+    "db:seed": "node scripts/seed.js"
+  },
+  "dependencies": { "pg": "^8.11.5" },
+  "engines": { "node": "22.x" }
+}
