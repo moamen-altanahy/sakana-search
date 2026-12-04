@@ -162,3 +162,6 @@ table.compare img{width:96px;height:64px;object-fit:cover;border-radius:8px;disp
 .listing button.add{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700}
 .listing button.ghost{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13px;color:var(--text)}
 .listing button:active{transform:translateY(1px)}
+table.compare{width:auto;min-width:100%}
+table.compare td,table.compare th{white-space:nowrap}
+table.compare td:nth-child(2),table.compare th:nth-child(2){padding-right:10px}
