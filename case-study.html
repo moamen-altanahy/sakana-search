@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سكنى — دراسة حالة | Sakana case study</title>
+<style>
+  :root{--accent:#0f7d8c;--ink:#191713;--muted:#6f6558;--line:#e8e0d2;--bg:#fbf8f2}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.7}
+  .wrap{max-width:780px;margin:0 auto;padding:22px 18px 60px}
+  .kicker{color:var(--accent);font-weight:700;font-size:13px;letter-spacing:.3px}
+  h1{font-size:27px;line-height:1.35;margin:6px 0 8px}
+  .tag{color:var(--muted);font-size:15px;margin:0 0 14px}
+  .links a{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;padding:9px 14px;border-radius:10px;font-size:13.5px;font-weight:700;margin:0 0 8px 6px}
+  .links a.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  img.shot{width:100%;border-radius:14px;border:1px solid var(--line);margin:16px 0;background:#fff}
+  h2{font-size:18px;margin:26px 0 8px}
+  p{margin:0 0 10px;font-size:14.5px}
+  ul{margin:0 0 10px;padding-inline-start:20px;font-size:14.5px}
+  li{margin-bottom:7px}
+  .nums{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+  .num{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+  .num b{display:block;font-size:22px;color:var(--accent);line-height:1.2}
+  .num span{font-size:12.5px;color:var(--muted)}
+  .note{background:#fff;border:1px solid var(--line);border-inline-start:4px solid var(--accent);border-radius:10px;padding:12px;font-size:13.5px;color:var(--muted)}
+  .en{direction:ltr;text-align:left;border-top:2px solid var(--line);margin-top:34px;padding-top:22px;font-family:"Segoe UI",system-ui,sans-serif}
+  .en h2{font-size:17px}
+  .en .num b{font-family:"Segoe UI",system-ui,sans-serif}
+  .stack{font-size:12.5px;color:var(--muted);margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">دراسة حالة</div>
+  <h1>سكنى</h1>
+  <p class="tag">بحث ومقارنة عقارات على بيانات إيجار حقيقية</p>
+  <div class="links">
+    <a href="https://moamen-altanahy.github.io/sakana-search/">التطبيق</a>
+    <a class="ghost" href="https://github.com/moamen-altanahy/sakana-search">الكود على GitHub</a>
+  </div>
+
+  <img class="shot" src="docs/search.png" alt="سكنى">
+
+  <h2>المشكلة</h2>
+  <p>اختيار شقة للإيجار قصير الأمد بيتم بالتمرير في تطبيقات مليانة أسعار من غير مرجع: إزاي تعرف إن السعر ده عالي على الحي؟</p>
+
+  <h2>إيه اللي اتعمل فعلاً</h2>
+  <ul><li>910 عقار كامل التفاصيل من لقطة Inside Airbnb لإسطنبول (25 سبتمبر 2026) بعد تنظيف 24,553 صف، وكل فلتر وترتيب استعلام SQL على نفس الجداول.</li><li>مقارنة لحد 4 عقارات: السعر لليلة، إجمالي الإقامة مع احترام أقل مدة إقامة، السعر للفرد، ووسيط الحي والفرق عنه بالنسبة المئوية.</li><li>محفوظات بتتحفظ على السيرفر لكل زائر، وصفحة أرقام سوق: وسيط ومتوسط السعر، سوبر هوست، ووسيط كل حي.</li><li>7 اختبارات وحدة للحساب + سكربت تحقق على الـ API المنشور.</li></ul>
+
+  <h2>أرقام من التشغيل</h2>
+  <div class="nums"><div class="num"><b>910</b><span>عقار</span></div><div class="num"><b>34</b><span>حي</span></div><div class="num"><b>3,802</b><span>وسيط السعر لليلة</span></div><div class="num"><b>5,585</b><span>متوسط السعر لليلة</span></div></div>
+
+  <h2>البيانات والمصدر</h2>
+  <p>Inside Airbnb — لقطة إسطنبول 2026-09-25 (insideairbnb.com/get-the-data). الأسعار بالليرة التركية كما هي في اللقطة، مش أسعار لحظية.</p>
+
+  <h2>الاختبارات</h2>
+  <p>7 اختبارات وحدة + تحقق على الـ API: ترتيب افتراضي، فلتر حي، فلتر سعر، إجمالي إقامة بأقل مدة، محفوظات، إحصائيات، معرّف غلط مرفوض.</p>
+
+  <div class="note">الأرقام اللي فوق من تشغيل حقيقي على الموقع المنشور، والأوردرات/الحجوزات/الخطط اللي في الصور تجربة عملتها بنفسي مش عملاء.</div>
+  <p class="stack">GitHub Pages · Vercel serverless · PostgreSQL (Neon)</p>
+
+  <div class="en">
+    <div class="kicker">Case study</div>
+    <h1>Sakana</h1>
+    <p class="tag">Property search and comparison over real rental-market data</p>
+    <div class="links">
+      <a href="https://moamen-altanahy.github.io/sakana-search/">Live app</a>
+      <a class="ghost" href="https://github.com/moamen-altanahy/sakana-search">Code on GitHub</a>
+    </div>
+
+    <h2>The problem</h2>
+    <p>Choosing a short-stay flat means scrolling apps full of prices with no reference point: how do you know this price is high for the neighbourhood?</p>
+
+    <h2>What was actually built</h2>
+    <ul><li>910 fully-detailed listings from the Inside Airbnb Istanbul snapshot (25 September 2026) after cleaning 24,553 rows; every filter and sort is SQL over the same tables.</li><li>Compare up to four listings: nightly price, stay total that respects each minimum stay, price per guest, the district median and the percentage difference from it.</li><li>A server-side shortlist per visitor and a market page: median and average price, superhost count and a median per district.</li><li>Seven unit tests for the maths plus a verification script against the deployed API.</li></ul>
+
+    <h2>Numbers from running it</h2>
+    <div class="nums"><div class="num"><b>910</b><span>listings</span></div><div class="num"><b>34</b><span>districts</span></div><div class="num"><b>3,802</b><span>median/night</span></div><div class="num"><b>5,585</b><span>average/night</span></div></div>
+
+    <h2>Data and sources</h2>
+    <p>Inside Airbnb Istanbul snapshot 2026-09-25 (insideairbnb.com/get-the-data). Prices in lira as recorded in the snapshot, not live availability.</p>
+
+    <h2>Tests</h2>
+    <p>Seven unit tests plus live API checks: default ordering, district filter, price filter, stay total with minimum nights, shortlist add/read/remove, statistics, malformed id refused.</p>
+
+    <div class="note">The numbers above come from running the deployed app. The orders, bookings and plans shown in the screenshots are test runs I made myself, not customers.</div>
+    <p class="stack">GitHub Pages · Vercel serverless · PostgreSQL (Neon)</p>
+  </div>
+</div>
+</body>
+</html>
