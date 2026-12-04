@@ -112,13 +112,22 @@ function renderCompare() {
   const c = state.comparison;
   if (!state.compare.length) return `<div class="section-title"><h2>المقارنة</h2></div><div class="empty">اختار عقارين أو أكثر من تاب البحث واضغط "قارن".</div>`;
   if (!c) return `<div class="section-title"><h2>المقارنة</h2></div><div class="empty">جاري التحميل…</div>`;
-  const rows = [['السعر لليلة', l => money(l.price)], ['إجمالي ' + c.nights + ' ليالي', l => money(l.stay_total)], ['للفرد لليلة', l => money(l.per_guest)], ['التقييم', l => l.rating || '—'], ['يستوعب', l => l.accommodates + ' ضيف'], ['غرف نوم', l => l.bedrooms || '—'], ['أقل إقامة', l => l.minimum_nights + ' ليلة'], ['وسيط الحي', l => tl(l.district_median)], ['الفرق عن الحي', l => (l.vs_district > 0 ? '+' : '') + l.vs_district + '%']];
+  const cheapest = Math.min(...c.listings.map(l => l.stay_total));
   return `<div class="section-title"><h2>المقارنة</h2><span>${c.listings.length} عقار</span></div>
   <div class="card"><label>عدد الليالي</label><input id="nights" inputmode="numeric" value="${c.nights}"><button class="primary" id="recalc">احسب الإجمالي</button></div>
-  <div class="compare-wrap"><table class="compare">
-    <tr><th></th>${c.listings.map(l => `<th><img src="${l.picture_url}" alt=""><div class="cname">${l.neighbourhood}</div><button class="mini" data-drop="${l.id}">شيل</button></th>`).join('')}</tr>
-    ${rows.map(r => `<tr><td>${r[0]}</td>${c.listings.map(l => `<td>${r[1](l)}</td>`).join('')}</tr>`).join('')}
-  </table></div>`;
+  ${c.listings.map(l => `<div class="card cmp">
+    <div class="khead"><b>${l.neighbourhood} · ${l.room_type === 'Entire home/apt' ? 'شقة كاملة' : l.room_type}</b><button class="mini" data-drop="${l.id}">شيل</button></div>
+    <img class="cmpimg" src="${l.picture_url}" alt="">
+    <div class="cmprow"><span>السعر لليلة</span><b>${money(l.price)}</b></div>
+    <div class="cmprow"><span>إجمالي ${c.nights} ليالي</span><b>${money(l.stay_total)}</b>${l.stay_total === cheapest && c.listings.length > 1 ? '<i class="tag good">الأرخص</i>' : ''}</div>
+    <div class="cmprow"><span>للفرد لليلة</span><b>${money(l.per_guest)}</b></div>
+    <div class="cmprow"><span>التقييم</span><b>${l.rating || 'بدون'}</b></div>
+    <div class="cmprow"><span>يستوعب</span><b>${l.accommodates} ضيف</b></div>
+    <div class="cmprow"><span>غرف نوم</span><b>${l.bedrooms || '—'}</b></div>
+    <div class="cmprow"><span>أقل إقامة</span><b>${l.minimum_nights} ليلة</b></div>
+    <div class="cmprow"><span>وسيط الحي</span><b>${tl(l.district_median)}</b></div>
+    <div class="cmprow"><span>الفرق عن الحي</span><b class="${l.vs_district <= 0 ? 'good' : 'warn'}">${(l.vs_district > 0 ? '+' : '') + l.vs_district}%</b></div>
+  </div>`).join('')}`;
 }
 
 function renderSaved() {
