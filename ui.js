@@ -5,7 +5,7 @@ const API_BASE = location.hostname.endsWith('github.io') ? 'https://sakana-searc
 const state = {
   tab: 'search',
   meta: null,
-  filters: { district: 'all', min: '', max: '', guests: '', room_type: 'all', superhost: false, sort: 'price_asc', q: '' },
+  filters: { district: 'all', min: '', max: '', guests: '', room_type: 'all', superhost: false, sort: 'rating', q: '' },
   page: 1,
   result: null,
   compare: [],
