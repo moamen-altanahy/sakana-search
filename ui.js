@@ -233,7 +233,13 @@ async function boot() {
   }
   render();
   loadListings();
-  const t = new URLSearchParams(location.search).get('tab');
+  const params = new URLSearchParams(location.search);
+  const ids = params.get('ids');
+  if (ids) {
+    state.compare = ids.split(',').filter(Boolean).slice(0, 4);
+    if (state.compare.length) { setTab('compare'); return; }
+  }
+  const t = params.get('tab');
   if (t && ['search', 'compare', 'saved', 'districts'].includes(t)) setTab(t);
 }
 document.querySelectorAll('#tabbar button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
