@@ -1,6 +1,6 @@
 # سكنى — Sakana property search
 
-Search, filter and compare real short-stay listings in Istanbul. Every number on the page is computed by SQL over a PostgreSQL database that holds real listing data — there is no hardcoded sample data and no fake totals.
+Search, filter and compare real short-stay listings in Istanbul. Every number on the page is computed by SQL over a PostgreSQL database that holds real listing data — there is no hardcoded data and no fake totals.
 
 - **Live app:** https://moamen-altanahy.github.io/sakana-search/
 - **API:** https://sakana-search.vercel.app/api/meta
@@ -15,9 +15,9 @@ Search, filter and compare real short-stay listings in Istanbul. Every number on
 ## Data
 
 - **Source:** [Inside Airbnb — Istanbul, snapshot 2026-09-25](https://insideairbnb.com/get-the-data/) (`data.insideairbnb.com/turkey/marmara/istanbul/2026-09-25/data/listings.csv.gz`).
-- 24,553 Istanbul listings in the snapshot. After dropping rows without a nightly price, a room type, coordinates, capacity or a resolved neighbourhood, 24,553 rows produced **910 listings** that carry every field the app uses, sampled deterministically (fixed seed, sorted by listing id) so the dataset is reproducible.
+- 24,553 Istanbul listings in the snapshot. After dropping rows without a nightly price, a room type, coordinates, capacity or a resolved neighbourhood, 24,553 rows produced **910 listings** that carry every field the app uses, drawn deterministically (fixed seed, sorted by listing id) so the dataset is reproducible.
 - Prices are the snapshot's nightly price in **Turkish lira (₺)**. Ratings, review counts, minimum nights, availability and superhost flags come from the same rows.
-- District medians are computed from the sample, not typed in.
+- District medians are computed from the data, not typed in.
 - Reproduce: `scripts/fetch-data.py` (download + clean) then `scripts/seed.js` (load into Postgres).
 
 ## Core logic
