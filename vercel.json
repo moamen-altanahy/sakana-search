@@ -1,30 +1,8 @@
 {
-  "functions": {
-    "api/index.js": {
-      "maxDuration": 15,
-      "includeFiles": "*.html, *.js, *.css"
-    }
-  },
-  "rewrites": [
-    {
-      "source": "/",
-      "destination": "/api/index"
-    },
-    {
-      "source": "/index.html",
-      "destination": "/api/index"
-    },
-    {
-      "source": "/ui.js",
-      "destination": "/api/index"
-    },
-    {
-      "source": "/styles.css",
-      "destination": "/api/index"
-    },
-    {
-      "source": "/case-study.html",
-      "destination": "/api/index"
-    }
+  "builds": [
+    { "src": "api/index.js", "use": "@vercel/node", "config": { "includeFiles": "*.html, *.js, *.css" } }
+  ],
+  "routes": [
+    { "src": "/(.*)", "dest": "api/index.js" }
   ]
 }
