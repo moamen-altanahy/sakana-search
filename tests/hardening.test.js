@@ -1,0 +1,82 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const H = require('../lib/hardening');
+const handler = require('../api/index.js');
+
+function fakeRes() {
+  const headers = {};
+  return {
+    headers,
+    statusCode: 0,
+    body: null,
+    setHeader(k, v) { headers[k.toLowerCase()] = v; },
+    end(b) { this.body = b ? JSON.parse(b) : null; },
+  };
+}
+
+function fakeReq(over) {
+  return Object.assign({ method: 'GET', url: '/api/health', headers: {}, socket: { remoteAddress: '10.0.0.1' } }, over || {});
+}
+
+test('every response carries the security headers and a request id', async () => {
+  const res = fakeRes();
+  await handler(fakeReq(), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers['x-content-type-options'], 'nosniff');
+  assert.equal(res.headers['x-frame-options'], 'DENY');
+  assert.equal(res.headers['referrer-policy'], 'no-referrer');
+  assert.match(res.headers['strict-transport-security'], /max-age=/);
+  assert.match(res.headers['x-request-id'], /^[0-9a-f]{32}$/);
+});
+
+test('an incoming request id is echoed back', async () => {
+  const res = fakeRes();
+  await handler(fakeReq({ headers: { 'x-request-id': 'abc-123-XYZ' } }), res);
+  assert.equal(res.headers['x-request-id'], 'abc-123-XYZ');
+});
+
+test('a malformed request id is replaced, not trusted', async () => {
+  const res = fakeRes();
+  await handler(fakeReq({ headers: { 'x-request-id': 'x' } }), res);
+  assert.notEqual(res.headers['x-request-id'], 'x');
+  assert.match(res.headers['x-request-id'], /^[0-9a-f]{32}$/);
+});
+
+test('an error answer carries the same request id', async () => {
+  const res = fakeRes();
+  await handler(fakeReq({ url: '/api/nope' }), res);
+  assert.equal(res.statusCode, 404);
+  assert.equal(res.body.request_id, res.headers['x-request-id']);
+});
+
+test('cors is answered for the app origin and refused for a foreign one', async () => {
+  const own = fakeRes();
+  await handler(fakeReq({ headers: { origin: 'https://sakana-search.vercel.app' } }), own);
+  assert.equal(own.headers['access-control-allow-origin'], 'https://sakana-search.vercel.app');
+
+  const foreign = fakeRes();
+  await handler(fakeReq({ headers: { origin: 'https://evil.example' } }), foreign);
+  assert.equal(foreign.headers['access-control-allow-origin'], undefined);
+  assert.equal(foreign.headers.vary, 'Origin');
+});
+
+test('the write budget allows 30 an hour and then answers 429', () => {
+  const limiter = new H.WindowLimiter(30, 3600 * 1000);
+  for (let i = 0; i < 30; i += 1) assert.equal(limiter.check('1.2.3.4').ok, true, 'write ' + i);
+  const blocked = limiter.check('1.2.3.4');
+  assert.equal(blocked.ok, false);
+  assert.ok(blocked.retryAfter > 0 && blocked.retryAfter <= 3600);
+  assert.equal(limiter.check('5.6.7.8').ok, true, 'another client keeps its own budget');
+});
+
+test('a section request returns one part of the payload', () => {
+  const data = { overall: { listings: 4 }, districts: [1], rooms: [2] };
+  assert.deepEqual(H.pickSection(data, 'overall'), { overall: { listings: 4 } });
+  assert.deepEqual(H.pickSection(data, ''), data);
+});
+
+test('an unknown section is a 400 that lists the sections that exist', () => {
+  assert.throws(() => H.pickSection({ overall: {}, rooms: [] }, 'nope'),
+    (e) => e.status === 400 && e.message.includes('overall'));
+});

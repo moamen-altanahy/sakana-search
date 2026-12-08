@@ -1,16 +1,18 @@
 const { query } = require('../lib/db');
 const C = require('../lib/calc');
+const H = require('../lib/hardening');
+
+// Saving a shortlist entry is a write: 30 an hour per client, then 429 with Retry-After.
+const WRITE_LIMITER = new H.WindowLimiter(30, 60 * 60 * 1000);
 
 function json(res, status, body) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
   res.end(JSON.stringify(body));
 }
-function fail(res, status, message) { json(res, status, { error: message }); }
+// Every error carries the request id, so a report can be traced to one request.
+function fail(res, status, message) { json(res, status, { error: message, request_id: res.__rid || null }); }
 function bad(m) { return Object.assign(new Error(m), { status: 400 }); }
 
 async function readBody(req) {
@@ -163,6 +165,9 @@ async function stats() {
 }
 
 module.exports = async function handler(req, res) {
+  const rid = H.requestId(req);
+  res.__rid = rid;
+  H.applyHeaders(res, req, rid);
   const { path, q } = parts(req);
   const method = req.method || 'GET';
   if (method === 'OPTIONS') return json(res, 204, {});
@@ -172,9 +177,16 @@ module.exports = async function handler(req, res) {
     if (path[0] === 'listings') return json(res, 200, await listings(q));
     if (path[0] === 'listing') return json(res, 200, await listing(q.id));
     if (path[0] === 'compare') return json(res, 200, await compare(q.ids, q.nights));
-    if (path[0] === 'stats') return json(res, 200, await stats());
+    if (path[0] === 'stats') return json(res, 200, H.pickSection(await stats(), q.section));
     if (path[0] === 'shortlist' && method === 'GET') return json(res, 200, await shortlistGet(q.visitor));
-    if (path[0] === 'shortlist' && method === 'POST') return json(res, 200, await shortlistToggle(await readBody(req)));
+    if (path[0] === 'shortlist' && method === 'POST') {
+      const budget = WRITE_LIMITER.check('shortlist:' + H.clientKey(req));
+      if (!budget.ok) {
+        res.setHeader('Retry-After', String(budget.retryAfter));
+        return json(res, 429, { error: '\u062a\u0639\u062f\u064a\u062a \u0627\u0644\u062d\u062f\u060c \u0627\u0633\u062a\u0646\u0649 \u0634\u0648\u064a\u0629', retry_after_seconds: budget.retryAfter, request_id: rid });
+      }
+      return json(res, 200, await shortlistToggle(await readBody(req)));
+    }
     return fail(res, 404, 'المسار غير موجود');
   } catch (e) {
     const status = e.status || 500;
