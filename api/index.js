@@ -1,6 +1,33 @@
 const { query } = require('../lib/db');
 const C = require('../lib/calc');
 const H = require('../lib/hardening');
+const fs = require('fs');
+const nodePath = require('path');
+
+// The page, its script and its stylesheet are served by this function so the app works
+// no matter how the static output of the project is configured.
+const STATIC_FILES = {
+  '': ['index.html', 'text/html; charset=utf-8'],
+  'index.html': ['index.html', 'text/html; charset=utf-8'],
+  'ui.js': ['ui.js', 'application/javascript; charset=utf-8'],
+  'styles.css': ['styles.css', 'text/css; charset=utf-8'],
+  'case-study.html': ['case-study.html', 'text/html; charset=utf-8'],
+};
+
+function serveStatic(res, key) {
+  const entry = STATIC_FILES[key];
+  if (!entry) return false;
+  try {
+    const body = fs.readFileSync(nodePath.join(__dirname, '..', entry[0]));
+    res.statusCode = 200;
+    res.setHeader('Content-Type', entry[1]);
+    res.setHeader('Cache-Control', key === 'ui.js' || key === 'styles.css' ? 'public, max-age=300' : 'no-cache');
+    res.end(body);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
 
 // Saving a shortlist entry is a write: 30 an hour per client, then 429 with Retry-After.
 const WRITE_LIMITER = new H.WindowLimiter(30, 60 * 60 * 1000);
@@ -171,6 +198,7 @@ module.exports = async function handler(req, res) {
   const { path, q } = parts(req);
   const method = req.method || 'GET';
   if (method === 'OPTIONS') return json(res, 204, {});
+  if (method === 'GET' && path.length <= 1 && STATIC_FILES[path[0] || ''] && serveStatic(res, path[0] || '')) return;
   try {
     if (!path.length || path[0] === 'health') return json(res, 200, { ok: true, app: 'sakana' });
     if (path[0] === 'meta') return json(res, 200, await meta());

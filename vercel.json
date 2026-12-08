@@ -1,3 +1,15 @@
 {
-  "functions": { "api/index.js": { "maxDuration": 15 } }
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 15,
+      "includeFiles": ["index.html", "ui.js", "styles.css", "case-study.html"]
+    }
+  },
+  "rewrites": [
+    { "source": "/", "destination": "/api/index" },
+    { "source": "/index.html", "destination": "/api/index" },
+    { "source": "/ui.js", "destination": "/api/index" },
+    { "source": "/styles.css", "destination": "/api/index" },
+    { "source": "/case-study.html", "destination": "/api/index" }
+  ]
 }

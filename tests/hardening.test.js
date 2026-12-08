@@ -80,3 +80,33 @@ test('an unknown section is a 400 that lists the sections that exist', () => {
   assert.throws(() => H.pickSection({ overall: {}, rooms: [] }, 'nope'),
     (e) => e.status === 400 && e.message.includes('overall'));
 });
+
+function rawRes() {
+  return {
+    statusCode: 0,
+    headers: {},
+    body: null,
+    setHeader(k, v) { this.headers[k.toLowerCase()] = v; },
+    end(b) { this.body = b; },
+  };
+}
+
+test('the page itself is served by the function, with its badge', async () => {
+  const res = rawRes();
+  await handler(fakeReq({ url: '/' }), res);
+  assert.equal(res.statusCode, 200);
+  assert.match(res.headers['content-type'], /text\/html/);
+  assert.match(String(res.body), /upgrade-badge/);
+});
+
+test('the script and the stylesheet are served too', async () => {
+  const js = rawRes();
+  await handler(fakeReq({ url: '/ui.js' }), js);
+  assert.equal(js.statusCode, 200);
+  assert.match(js.headers['content-type'], /javascript/);
+
+  const css = rawRes();
+  await handler(fakeReq({ url: '/styles.css' }), css);
+  assert.equal(css.statusCode, 200);
+  assert.match(css.headers['content-type'], /text\/css/);
+});
