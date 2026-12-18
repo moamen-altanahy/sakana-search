@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testcase name="stay total uses the minimum nights when the stay is shorter" time="0.000959" classname="test"/>
+	<testcase name="price per guest handles zero capacity" time="0.000242" classname="test"/>
+	<testcase name="value versus district median is a signed percentage" time="0.000139" classname="test"/>
+	<testcase name="filters clamp and whitelist their inputs" time="0.001456" classname="test"/>
+	<testcase name="unknown sort falls back and known sorts map to fixed SQL" time="0.000143" classname="test"/>
+	<testcase name="compare ids are numeric, capped and de-duplicated by slicing" time="0.000964" classname="test"/>
+	<testcase name="page size is fixed so pagination is predictable" time="0.000160" classname="test"/>
+	<testcase name="tests/hardening.test.js" time="0.044043" classname="test" failure="test failed">
+		<failure type="testCodeFailure" message="test failed">
+[Error: test failed] { code: 'ERR_TEST_FAILURE', failureType: 'testCodeFailure', cause: 'test failed', exitCode: 1, signal: null }
+		</failure>
+	</testcase>
+	<!-- tests 8 -->
+	<!-- suites 0 -->
+	<!-- pass 7 -->
+	<!-- fail 1 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 0 -->
+	<!-- duration_ms 124.896133 -->
+</testsuites>

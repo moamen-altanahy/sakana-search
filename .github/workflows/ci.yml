@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app_pass
+          POSTGRES_DB: app_db
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U app" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgres://app:app_pass@127.0.0.1:5432/app_db
+      APP_NAME: sakana
+      APP_VERSION: '1.1.0'
+      THROTTLE_LIMIT: '100000'
+      READ_LIMIT: '100000'
+      WRITE_LIMIT: '100000'
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Build the database and load the seed data
+        run: |
+          npm run db:init
+          npm run db:seed
+      - name: Unit and integration tests with coverage
+        run: |
+          node --test --experimental-test-coverage \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=junit --test-reporter-destination=junit.xml \
+            tests/ 2>&1 | tee coverage.txt
+          node scripts/coverage-summary.mjs coverage.txt coverage/coverage-summary.json
+      - name: Start the app
+        run: |
+          node server.js > /tmp/app.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:3000/api/health > /dev/null && exit 0
+            sleep 2
+          done
+          echo "the app did not become healthy"; tail -40 /tmp/app.log; exit 1
+      - name: End-to-end suite against the running app
+        env:
+          BASE_URL: http://127.0.0.1:3000
+        run: node tests/api.e2e.mjs 2>&1 | tee e2e.log
+      - name: Load test (p95 budget 2000 ms)
+        env:
+          LOAD_URL: http://127.0.0.1:3000/api/listings
+          LOAD_REQUESTS: '300'
+          LOAD_CONCURRENCY: '15'
+          LOAD_OUT: load-results.json
+        run: node scripts/load-test.mjs
+      - name: Backup and restore drill
+        env:
+          DRILL_OUT: drill.json
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client > /dev/null
+          node scripts/backup-restore-drill.mjs | tee drill.log
+      - name: Write the status numbers from this run
+        run: |
+          node scripts/status-report.mjs \
+            --coverage coverage/coverage-summary.json \
+            --junit junit.xml \
+            --load load-results.json \
+            --e2e-log e2e.log \
+            --out status.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-and-results
+          path: |
+            coverage/coverage-summary.json
+            coverage.txt
+            junit.xml
+            e2e.log
+            load-results.json
+            drill.log
+            status.json
+      - name: Commit the status file so the deployment shows this run
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          git config user.name "ci-status"
+          git config user.email "ci-status@users.noreply.github.com"
+          git add status.json
+          git diff --staged --quiet || git commit -m "chore(status): numbers from run ${{ github.run_id }} [skip ci]"
+          git push
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Deploy to production
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "No VERCEL_TOKEN secret: the host deploys from the repository itself."
+            exit 0
+          fi
+          npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"

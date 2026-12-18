@@ -22,7 +22,9 @@ function fakeReq(over) {
 test('every response carries the security headers and a request id', async () => {
   const res = fakeRes();
   await handler(fakeReq(), res);
-  assert.equal(res.statusCode, 200);
+  // Health now asks the database: with no DATABASE_URL in a unit run it answers 503 and says why.
+  assert.ok(res.statusCode === 200 || res.statusCode === 503, 'status ' + res.statusCode);
+  if (res.statusCode === 503) assert.equal(res.body.checks.db.ok, false);
   assert.equal(res.headers['x-content-type-options'], 'nosniff');
   assert.equal(res.headers['x-frame-options'], 'DENY');
   assert.equal(res.headers['referrer-policy'], 'no-referrer');
@@ -109,4 +111,36 @@ test('the script and the stylesheet are served too', async () => {
   await handler(fakeReq({ url: '/styles.css' }), css);
   assert.equal(css.statusCode, 200);
   assert.match(css.headers['content-type'], /text\/css/);
+});
+
+test('health names the dependency that failed instead of failing silently', async () => {
+  const res = fakeRes();
+  await handler(fakeReq(), res);
+  assert.equal(res.body.ok, false);
+  assert.equal(res.body.checks.db.ok, false);
+  assert.match(String(res.body.checks.db.error), /DATABASE_URL/);
+});
+
+test('the status endpoint answers even when the database is down', async () => {
+  const res = fakeRes();
+  await handler(fakeReq({ url: '/api/status' }), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.ci.generated, false);
+  assert.ok(res.body.live);
+});
+
+test('the status page is served at /status', async () => {
+  const res = fakeRes();
+  res.end = function (b) { this.raw = b; };
+  await handler(fakeReq({ url: '/status' }), res);
+  assert.equal(res.statusCode, 200);
+  assert.match(res.headers['content-type'], /text\/html/);
+  assert.match(res.raw, /automated tests/);
+});
+
+test('a browser error report is rejected when it carries no message', async () => {
+  const res = fakeRes();
+  res.end = function (b) { this.body = b ? JSON.parse(b) : null; };
+  await handler(fakeReq({ method: 'POST', url: '/api/errors', body: {} }), res);
+  assert.equal(res.statusCode, 400);
 });

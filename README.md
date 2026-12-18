@@ -64,3 +64,18 @@ Static front end (no framework, RTL Arabic UI) on GitHub Pages · Node serverles
 ## Note
 
 Inside Airbnb is an independent, non-commercial dataset published for research; listings are real and prices are the ones in the snapshot, not live availability.
+
+## Production setup
+
+- **Status page:** <https://sakana-search.vercel.app/status> — the test count, coverage, last CI run,
+  health and measured response time, all read from `status.json` written by CI.
+- **Health:** `GET /api/health` answers 200 without a login and 503 when the database does not answer.
+- **Logs:** one JSON object per request on stdout (`lib/portfolio-kit.js`): request id, path, status, ms.
+- **Rate limits:** `READ_LIMIT` and `WRITE_LIMIT` from the environment, with `429` and `Retry-After`.
+- **Errors:** the browser posts to `POST /api/errors`; the count for the last 24 hours is on the status page.
+- **Audit log:** every shortlist add or remove writes a row in `audit_log`.
+- **CI:** `.github/workflows/ci.yml` runs the unit tests with coverage, the end-to-end suite against a
+  running app on a real PostgreSQL, the load test, the backup-and-restore drill, then writes
+  `status.json` and commits it back with `[skip ci]`.
+- **Docs:** [architecture](docs/ARCHITECTURE.md) · [decisions](docs/DECISIONS.md) ·
+  [runbook](docs/RUNBOOK.md) · [case study](docs/CASE-STUDY.md) · [standard](docs/STANDARD.md)

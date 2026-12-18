@@ -1,6 +1,8 @@
 const { query } = require('../lib/db');
 const C = require('../lib/calc');
 const H = require('../lib/hardening');
+const KIT = require('../lib/portfolio-kit');
+const STATUS_PAGE = require('../lib/status-page');
 const fs = require('fs');
 const nodePath = require('path');
 
@@ -30,13 +32,22 @@ function serveStatic(res, key) {
 }
 
 // Saving a shortlist entry is a write: 30 an hour per client, then 429 with Retry-After.
-const WRITE_LIMITER = new H.WindowLimiter(30, 60 * 60 * 1000);
+// The numbers come from the environment so CI can raise them.
+const WRITE_LIMITER = KIT.limiter('WRITE', 30, 60 * 60 * 1000);
+// Reads are limited too, loosely, so one client cannot walk the whole catalogue in a loop.
+const READ_LIMITER = KIT.limiter('READ', 240, 60 * 1000);
 
 function json(res, status, body) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(body));
+}
+function html(res, body) {
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(body);
 }
 // Every error carries the request id, so a report can be traced to one request.
 function fail(res, status, message) { json(res, status, { error: message, request_id: res.__rid || null }); }
@@ -162,9 +173,11 @@ async function shortlistToggle(body) {
   const { rows } = await query('SELECT 1 FROM shortlist WHERE visitor = $1 AND listing_id = $2', [visitor, id]);
   if (rows.length) {
     await query('DELETE FROM shortlist WHERE visitor = $1 AND listing_id = $2', [visitor, id]);
+    await KIT.audit(query, { actor: visitor, entity: 'shortlist', action: 'remove', entityId: id, requestId: body.__rid });
     return { saved: false };
   }
   await query('INSERT INTO shortlist (visitor, listing_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [visitor, id]);
+  await KIT.audit(query, { actor: visitor, entity: 'shortlist', action: 'add', entityId: id, requestId: body.__rid });
   return { saved: true };
 }
 
@@ -193,14 +206,48 @@ async function stats() {
 
 module.exports = async function handler(req, res) {
   const rid = H.requestId(req);
+  const startedAt = process.hrtime.bigint();
   res.__rid = rid;
   H.applyHeaders(res, req, rid);
+  if (typeof res.on === 'function') res.on('finish', function () { KIT.accessLog(req, res, rid, startedAt); });
   const { path, q } = parts(req);
+  const rawPath = new URL(req.url || '/', 'http://localhost').pathname.replace(/\/+$/, '') || '/';
   const method = req.method || 'GET';
   if (method === 'OPTIONS') return json(res, 204, {});
+  if (method === 'GET' && rawPath === '/status') {
+    return html(res, STATUS_PAGE.page({ name: 'Sakana property search', nameAr: '\u0633\u0643\u0646\u0649 \u2014 \u0627\u0644\u0628\u062d\u062b \u0639\u0646 \u0639\u0642\u0627\u0631', home: '/' }));
+  }
   if (method === 'GET' && path.length <= 1 && STATIC_FILES[path[0] || ''] && serveStatic(res, path[0] || '')) return;
   try {
-    if (!path.length || path[0] === 'health') return json(res, 200, { ok: true, app: 'sakana' });
+    if (!path.length) return json(res, 200, { ok: true, app: 'sakana' });
+    if (path[0] === 'health') {
+      const health = await KIT.healthPayload({ db: () => query('select 1') });
+      return json(res, health.ok ? 200 : 503, health);
+    }
+    if (path[0] === 'status' && method === 'GET') {
+      const health = await KIT.healthPayload({ db: () => query('select 1') });
+      return json(res, 200, await KIT.statusPayload({ health: health, query: query }));
+    }
+    if (method === 'GET' && path[0] !== 'health' && path[0] !== 'status' && path[0] !== 'errors') {
+      const budget = READ_LIMITER.check('read:' + H.clientKey(req));
+      if (!budget.ok) {
+        res.setHeader('Retry-After', String(budget.retryAfter));
+        return json(res, 429, { error: '\u062a\u0639\u062f\u064a\u062a \u0627\u0644\u062d\u062f\u060c \u0627\u0633\u062a\u0646\u0649 \u0634\u0648\u064a\u0629', retry_after_seconds: budget.retryAfter, request_id: rid });
+      }
+    }
+    if (path[0] === 'errors' && path[1] === 'summary' && method === 'GET') {
+      try {
+        return json(res, 200, { count: await KIT.errorCount24h(query) });
+      } catch (e) {
+        return json(res, 200, { count: null });
+      }
+    }
+    if (path[0] === 'errors' && method === 'POST') {
+      const body = await readBody(req);
+      if (!body.message) return fail(res, 400, '\u0645\u062d\u062a\u0627\u062c \u0646\u0635 \u0627\u0644\u062e\u0637\u0623');
+      await KIT.recordError(query, { ...body, userAgent: req.headers['user-agent'], requestId: rid });
+      return json(res, 202, { stored: true });
+    }
     if (path[0] === 'meta') return json(res, 200, await meta());
     if (path[0] === 'listings') return json(res, 200, await listings(q));
     if (path[0] === 'listing') return json(res, 200, await listing(q.id));
@@ -213,7 +260,7 @@ module.exports = async function handler(req, res) {
         res.setHeader('Retry-After', String(budget.retryAfter));
         return json(res, 429, { error: '\u062a\u0639\u062f\u064a\u062a \u0627\u0644\u062d\u062f\u060c \u0627\u0633\u062a\u0646\u0649 \u0634\u0648\u064a\u0629', retry_after_seconds: budget.retryAfter, request_id: rid });
       }
-      return json(res, 200, await shortlistToggle(await readBody(req)));
+      return json(res, 200, await shortlistToggle(Object.assign({ __rid: rid }, await readBody(req))));
     }
     return fail(res, 404, 'المسار غير موجود');
   } catch (e) {
