@@ -43,12 +43,12 @@ test('a row without evidence reads Pending and says why', async () => {
 test('the numbers on the page are the ones in the status file', async () => {
   await withStatusFile({
     generated: true, runId: '123', runUrl: 'https://github.com/x/y/actions/runs/123', branch: 'main', commit: 'abcdef1234',
-    tests: { total: 41, failed: 0 }, coverage: { lines: 71.4 }, load: { p95Ms: 23.5, requests: 300 },
+    tests: { total: 41, failed: 0 }, coverage: { lines: 71.4, files: 12 }, load: { p95Ms: 23.5, requests: 300 },
     security: { proven: true }, restore: { proven: true, tables: 5 }
   }, async () => {
     const html = await page.render({ ...base, staging: '' });
     assert.match(html, /41 passing/);
-    assert.match(html, /71\.4% of lines/);
+    assert.match(html, /71\.4% of lines over 12 files/);
     assert.match(html, /p95 23\.5 ms over 300 requests/);
     assert.match(html, /5 tables matched row for row/);
     assert.match(html, /run 123/);
@@ -80,5 +80,24 @@ test('a run with a failing test does not show a green tests row', async () => {
     const html = await page.render({ ...base, staging: '' });
     assert.match(html, /33 passing, 3 failing/);
     assert.match(html, /<td class="v bad">33 passing, 3 failing/);
+  });
+});
+
+test('a coverage row with no report reads Pending, never 100%', async () => {
+  await withStatusFile({ generated: true, tests: { total: 10 }, coverage: { lines: null, files: 0 } }, async () => {
+    const html = await page.render({ ...base, staging: '' });
+    assert.match(html, /Pending: the coverage step reported no table in this run/);
+    assert.doesNotMatch(html, /100% of lines/);
+  });
+});
+
+test('the seed row states the count, not the script name', async () => {
+  await withStatusFile({ generated: true, tests: { total: 10 }, coverage: { lines: 80, files: 12 } }, async () => {
+    const html = await page.render({ ...base, staging: '', seedRows: async () => 4100 });
+    const row = html.split('<tr>').find((r) => /Seed data with edge cases/.test(r)) || '';
+    assert.match(row, /4100 listings loaded/);
+    // The value cell carries the count; the file name stays behind the evidence link.
+    const value = row.split('<td class="e">')[0];
+    assert.doesNotMatch(value, /scripts\/seed\.js/);
   });
 });

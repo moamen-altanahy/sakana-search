@@ -54,7 +54,7 @@ jobs:
           node --test --experimental-test-coverage \
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=junit --test-reporter-destination=junit.xml \
-            tests/ 2>&1 | tee coverage.txt
+            tests/*.test.js 2>&1 | tee coverage.txt
           node scripts/coverage-summary.mjs coverage.txt coverage/coverage-summary.json
       - name: Start the app
         run: |
