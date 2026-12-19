@@ -8,7 +8,9 @@
           "index.html",
           "ui.js",
           "styles.css",
-          "case-study.html"
+          "case-study.html",
+          "status.json",
+          "docs/whats-new.json"
         ]
       }
     }
