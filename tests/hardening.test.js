@@ -122,20 +122,49 @@ test('health names the dependency that failed instead of failing silently', asyn
 });
 
 test('the status endpoint answers even when the database is down', async () => {
-  const res = fakeRes();
-  await handler(fakeReq({ url: '/api/status' }), res);
-  assert.equal(res.statusCode, 200);
-  assert.equal(res.body.ci.generated, false);
-  assert.ok(res.body.live);
+  // The test builds its own status file: what the checkout happens to carry (a real CI run's
+  // numbers) is not evidence about this case, so the fixture says "no run yet" and the assertion
+  // is about the endpoint answering, not about the tree.
+  const os = require('node:os');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sakana-status-'));
+  const fixture = path.join(dir, 'status.json');
+  fs.writeFileSync(fixture, JSON.stringify({ generated: false, tests: { total: 0 }, coverage: { lines: 0 }, load: {} }));
+  const previous = process.env.STATUS_FILE;
+  process.env.STATUS_FILE = fixture;
+  try {
+    const res = fakeRes();
+    await handler(fakeReq({ url: '/api/status' }), res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.ci.generated, false);
+    assert.ok(res.body.live);
+  } finally {
+    if (previous === undefined) delete process.env.STATUS_FILE; else process.env.STATUS_FILE = previous;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
-test('the status page is served at /status', async () => {
+test('the status page is served at /status with the nine sections', async () => {
   const res = fakeRes();
   res.end = function (b) { this.raw = b; };
   await handler(fakeReq({ url: '/status' }), res);
   assert.equal(res.statusCode, 200);
   assert.match(res.headers['content-type'], /text\/html/);
-  assert.match(res.raw, /automated tests/);
+  assert.match(res.raw, /Security and audit log/);
+  assert.match(res.raw, /Staging/);
+  assert.match(res.raw, /Seed data with edge cases/);
+  assert.equal((res.raw.match(/<tr>/g) || []).length, 9, 'nine rows, one per standard item');
+});
+
+test('the guided demo is served at /demo and calls the live API', async () => {
+  const res = fakeRes();
+  res.end = function (b) { this.raw = b; };
+  await handler(fakeReq({ url: '/demo' }), res);
+  assert.equal(res.statusCode, 200);
+  assert.match(res.headers['content-type'], /text\/html/);
+  assert.match(res.raw, /guided demo/);
+  assert.match(res.raw, /\/api\/audit/);
 });
 
 test('a browser error report is rejected when it carries no message', async () => {

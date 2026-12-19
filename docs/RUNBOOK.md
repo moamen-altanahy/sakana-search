@@ -26,6 +26,25 @@ node scripts/load-test.mjs
 node scripts/backup-restore-drill.mjs
 ```
 
+The drill refuses to run when `pg_dump`'s major version differs from the server's, and it compares
+row counts table by table before it says ok. Read `drill.json`, not the job's colour.
+
+## Read the audit log
+
+```bash
+curl -s -H "X-Admin-Key: $ADMIN_KEY" https://sakana-search.vercel.app/api/audit | jq '.entries[0]'
+```
+
+Without the key the route answers 401, and with no `ADMIN_KEY` configured on the deployment it also
+answers 401: an unset setting is a closed door, not an open one. The table refuses UPDATE and DELETE
+by trigger, so a correction is a new row, never an edit.
+
+## The guided demo
+
+`/demo` is part of the app, not a separate page: each button sends a real request to the live API and
+prints the real answer. It is the fastest way to see the refusal, the validation error and the health
+check without a terminal.
+
 ## Deploy
 
 - `main` deploys to production; the deploy step runs only after the test job passes.

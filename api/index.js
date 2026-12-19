@@ -1,8 +1,10 @@
-const { query } = require('../lib/db');
+const { query, getPool } = require('../lib/db');
 const C = require('../lib/calc');
 const H = require('../lib/hardening');
 const KIT = require('../lib/portfolio-kit');
 const STATUS_PAGE = require('../lib/status-page');
+const DEMO_PAGE = require('../lib/demo-page');
+const AUDIT = require('../lib/audit');
 const fs = require('fs');
 const nodePath = require('path');
 
@@ -170,15 +172,34 @@ async function shortlistToggle(body) {
   const id = String(body.listing_id || '');
   if (!visitor) throw bad('محتاج معرّف الزائر');
   if (!/^\d+$/.test(id)) throw bad('رقم عقار غير صحيح');
-  const { rows } = await query('SELECT 1 FROM shortlist WHERE visitor = $1 AND listing_id = $2', [visitor, id]);
-  if (rows.length) {
-    await query('DELETE FROM shortlist WHERE visitor = $1 AND listing_id = $2', [visitor, id]);
-    await KIT.audit(query, { actor: visitor, entity: 'shortlist', action: 'remove', entityId: id, requestId: body.__rid });
-    return { saved: false };
+  // The change and its audit row commit together: a write that cannot be audited is rolled back,
+  // so the log cannot miss a change that happened.
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT 1 FROM shortlist WHERE visitor = $1 AND listing_id = $2', [visitor, id]);
+    if (rows.length) {
+      await client.query('DELETE FROM shortlist WHERE visitor = $1 AND listing_id = $2', [visitor, id]);
+      await AUDIT.record(client, {
+        actor: visitor, action: 'remove', entity: 'shortlist', entityId: id,
+        ip: body.__ip, requestId: body.__rid, detail: { visitor }
+      });
+      await client.query('COMMIT');
+      return { saved: false };
+    }
+    await client.query('INSERT INTO shortlist (visitor, listing_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [visitor, id]);
+    await AUDIT.record(client, {
+      actor: visitor, action: 'add', entity: 'shortlist', entityId: id,
+      ip: body.__ip, requestId: body.__rid, detail: { visitor }
+    });
+    await client.query('COMMIT');
+    return { saved: true };
+  } catch (e) {
+    try { await client.query('ROLLBACK'); } catch (e2) { /* the connection is already broken */ }
+    throw e;
+  } finally {
+    client.release();
   }
-  await query('INSERT INTO shortlist (visitor, listing_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [visitor, id]);
-  await KIT.audit(query, { actor: visitor, entity: 'shortlist', action: 'add', entityId: id, requestId: body.__rid });
-  return { saved: true };
 }
 
 async function stats() {
@@ -215,8 +236,16 @@ module.exports = async function handler(req, res) {
   const method = req.method || 'GET';
   if (method === 'OPTIONS') return json(res, 204, {});
   if (method === 'GET' && rawPath === '/status') {
-    return html(res, STATUS_PAGE.page({ name: 'Sakana property search', nameAr: '\u0633\u0643\u0646\u0649 \u2014 \u0627\u0644\u0628\u062d\u062b \u0639\u0646 \u0639\u0642\u0627\u0631', home: '/' }));
+    return html(res, await STATUS_PAGE.render({
+      nameEn: 'Sakana property search',
+      nameAr: '\u0633\u0643\u0646\u0649 \u2014 \u0627\u0644\u0628\u062d\u062b \u0639\u0646 \u0639\u0642\u0627\u0631',
+      repo: 'https://github.com/moamen-altanahy/sakana-search',
+      live: process.env.LIVE_URL || 'https://sakana-search.vercel.app',
+      staging: process.env.STAGING_URL || '',
+      seedQuery: 'select count(*)::int as n from listings'
+    }));
   }
+  if (method === 'GET' && rawPath === '/demo') return html(res, DEMO_PAGE.page({ repo: 'https://github.com/moamen-altanahy/sakana-search' }));
   if (method === 'GET' && path.length <= 1 && STATIC_FILES[path[0] || ''] && serveStatic(res, path[0] || '')) return;
   try {
     if (!path.length) return json(res, 200, { ok: true, app: 'sakana' });
@@ -228,7 +257,7 @@ module.exports = async function handler(req, res) {
       const health = await KIT.healthPayload({ db: () => query('select 1') });
       return json(res, 200, await KIT.statusPayload({ health: health, query: query }));
     }
-    if (method === 'GET' && path[0] !== 'health' && path[0] !== 'status' && path[0] !== 'errors') {
+    if (method === 'GET' && path[0] !== 'health' && path[0] !== 'status' && path[0] !== 'errors' && path[0] !== 'audit') {
       const budget = READ_LIMITER.check('read:' + H.clientKey(req));
       if (!budget.ok) {
         res.setHeader('Retry-After', String(budget.retryAfter));
@@ -248,6 +277,16 @@ module.exports = async function handler(req, res) {
       await KIT.recordError(query, { ...body, userAgent: req.headers['user-agent'], requestId: rid });
       return json(res, 202, { stored: true });
     }
+    if (path[0] === 'audit' && method === 'GET') {
+      // Staff only, and shut when no key is configured: an unset setting is not an open door.
+      if (!AUDIT.adminConfigured()) {
+        return json(res, 401, { error: '\u0633\u062c\u0644 \u0627\u0644\u062a\u062f\u0642\u064a\u0642 \u0645\u0642\u0641\u0648\u0644: \u0645\u0641\u062a\u0627\u062d \u0627\u0644\u0645\u0633\u0624\u0648\u0644 \u063a\u064a\u0631 \u0645\u0636\u0628\u0648\u0637 \u0639\u0644\u0649 \u0647\u0630\u0627 \u0627\u0644\u062e\u0627\u062f\u0645', request_id: rid });
+      }
+      if (!AUDIT.isAdmin(req)) {
+        return json(res, 401, { error: '\u0633\u062c\u0644 \u0627\u0644\u062a\u062f\u0642\u064a\u0642 \u0644\u0644\u0645\u0633\u0624\u0648\u0644\u064a\u0646 \u0628\u0633 (X-Admin-Key)', request_id: rid });
+      }
+      return json(res, 200, { entries: await AUDIT.recent({ query }, q.limit) });
+    }
     if (path[0] === 'meta') return json(res, 200, await meta());
     if (path[0] === 'listings') return json(res, 200, await listings(q));
     if (path[0] === 'listing') return json(res, 200, await listing(q.id));
@@ -260,7 +299,7 @@ module.exports = async function handler(req, res) {
         res.setHeader('Retry-After', String(budget.retryAfter));
         return json(res, 429, { error: '\u062a\u0639\u062f\u064a\u062a \u0627\u0644\u062d\u062f\u060c \u0627\u0633\u062a\u0646\u0649 \u0634\u0648\u064a\u0629', retry_after_seconds: budget.retryAfter, request_id: rid });
       }
-      return json(res, 200, await shortlistToggle(Object.assign({ __rid: rid }, await readBody(req))));
+      return json(res, 200, await shortlistToggle(Object.assign({ __rid: rid, __ip: H.clientKey(req) }, await readBody(req))));
     }
     return fail(res, 404, 'المسار غير موجود');
   } catch (e) {

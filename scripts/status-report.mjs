@@ -10,14 +10,31 @@ const readJson = (p) => (p && existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')
 
 const coverage = readJson(arg('coverage', 'coverage/coverage-summary.json'));
 const junitPath = arg('junit', 'junit.xml');
+const nodeTestLog = arg('node-test-log', null);
 const load = readJson(arg('load', 'load-results.json'));
 const e2eLog = arg('e2e-log', 'e2e.log');
+const drill = readJson(arg('drill', 'drill.json'));
 const out = arg('out', 'status.json');
 const whatsNewPath = arg('whats-new', 'docs/whats-new.json');
 
+// node --test prints its own summary block ("# pass 12" / "# fail 0"); when that log is given it
+// is the source of the counts, because the junit reporter cannot see a test that never started.
+function nodeTestCounts(path) {
+  if (!path || !existsSync(path)) return null;
+  const text = readFileSync(path, 'utf8');
+  const pass = text.match(/^[^\n]*[#\u2139]?\s*pass (\d+)\s*$/m);
+  const fail = text.match(/^[^\n]*[#\u2139]?\s*fail (\d+)\s*$/m);
+  if (!pass) return null;
+  return { passed: Number(pass[1]), failed: fail ? Number(fail[1]) : 0 };
+}
+const fromNode = nodeTestCounts(nodeTestLog);
+
 let unit = 0;
 let unitFailed = 0;
-if (existsSync(junitPath)) {
+if (fromNode) {
+  unit = fromNode.passed;
+  unitFailed = fromNode.failed;
+} else if (existsSync(junitPath)) {
   const xml = readFileSync(junitPath, 'utf8');
   const suites = xml.match(/<testsuite\b[^>]*>/g) || [];
   for (const s of suites) {
@@ -39,6 +56,12 @@ if (existsSync(e2eLog)) {
   }
 }
 const total = unit + e2ePassed;
+// The security row is green only when the end-to-end run proved the refusal and the audit row,
+// and the restore row only when a drill actually finished with ok: true and compared tables.
+const securityProven = Boolean(e2eLog && existsSync(e2eLog)
+  && /SECURITY: refusal proven and audit row present/.test(readFileSync(e2eLog, 'utf8')));
+const restoreProven = Boolean(drill && drill.ok === true
+  && drill.tables && Object.values(drill.tables).every((t) => t && t.match === true));
 const status = {
   generated: true,
   generatedAt: new Date().toISOString(),
@@ -56,6 +79,8 @@ const status = {
     lines: coverage?.total?.lines?.pct ?? 0
   },
   load: { p95Ms: load?.p95Ms ?? null, requests: load?.requests ?? 0, errors: load?.errors ?? 0 },
+  security: { proven: securityProven },
+  restore: { proven: restoreProven, tables: drill && drill.tables ? Object.keys(drill.tables).length : 0 },
   whatsNew: (readJson(whatsNewPath)?.items ?? [])
 };
 writeFileSync(out, JSON.stringify(status, null, 2));
