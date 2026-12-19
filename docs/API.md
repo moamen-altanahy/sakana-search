@@ -25,6 +25,11 @@ database does not answer.
 | GET | `/api/audit` | the newest audit rows: who, what, record, when, IP, request id | `X-Admin-Key`; `401` without it |
 | GET | `/api/meta` | the catalogue count, districts and room types | cached 60 s |
 | GET | `/api/listings` | a page of listings with filters and sorting | cached 60 s |
+
+`/api/listings` filters, all optional: `min` / `max` (price in EGP, `minPrice` / `maxPrice` are accepted
+as aliases), `district`, `guests`, `room_type`, `superhost=1`, `q` (text), `sort` (`rating`, `price_asc`,
+`price_desc`, …), `page`. A filter that cannot match anything answers `200` with `total: 0` and an empty
+`listings` array, never an error; a `sort` outside the list falls back to `price_asc`.
 | GET | `/api/listing` | one listing and similar listings | cached 60 s |
 | GET | `/api/compare` | stay totals for up to four listings | cached 60 s |
 | GET | `/api/stats` | district and room-type aggregates | cached 60 s |

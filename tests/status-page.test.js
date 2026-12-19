@@ -142,3 +142,15 @@ test('row 9 names what is missing when the video or the case study is not there'
     assert.match(row, /walkthrough video and a written case study|Pending: the walkthrough video/);
   });
 });
+
+test('an impossible test triple reads Pending with the reason, never the numbers', async () => {
+  const broken = {
+    ...PROVEN,
+    tests: { unit: 33, e2e: 0, total: 33, passed: 33, failed: 3, valid: false, reason: 'the counts cannot all be true: 33 passed + 3 failed out of 33' }
+  };
+  await withStatusFile(broken, async () => {
+    const html = await page.render({ ...base, staging: '' });
+    assert.match(html, /Pending: the counts cannot all be true/);
+    assert.doesNotMatch(html, /33 unit/);
+  });
+});

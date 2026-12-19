@@ -48,14 +48,24 @@ if (fromNode) {
 }
 let e2ePassed = 0;
 let e2eFailed = 0;
+let e2eParsed = false;
 if (existsSync(e2eLog)) {
   const m = readFileSync(e2eLog, 'utf8').match(/RESULT:\s*(\d+)\s*passed,\s*(\d+)\s*failed/);
   if (m) {
     e2ePassed = Number(m[1]);
     e2eFailed = Number(m[2]);
+    e2eParsed = true;
   }
 }
-const total = unit + e2ePassed;
+const total = unit + unitFailed + e2ePassed + e2eFailed;
+const passed = unit + e2ePassed;
+const failed = unitFailed + e2eFailed;
+// A triple that cannot all be true is never published: the row reads Pending with this reason instead.
+const countsReason = (e2eLog && existsSync(e2eLog) && !e2eParsed)
+    ? 'the end-to-end log has no RESULT line, so its counts are unknown'
+    : (passed + failed !== total || failed > total - passed
+        ? `the counts cannot all be true: ${passed} passed + ${failed} failed out of ${total}`
+        : null);
 // The security row is green only when the end-to-end run proved the refusal and the audit row,
 // and the restore row only when a drill actually finished with ok: true and compared tables.
 const securityProven = Boolean(e2eLog && existsSync(e2eLog)
@@ -71,7 +81,7 @@ const status = {
   runUrl: process.env.GITHUB_RUN_ID
     ? `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
     : null,
-  tests: { unit, integration: 0, e2e: e2ePassed, total, passed: total, failed: unitFailed + e2eFailed },
+  tests: { unit, integration: 0, e2e: e2ePassed, total, passed, failed, valid: countsReason === null, reason: countsReason },
   coverage: {
     // null, not 0: a coverage step that produced no table must not read as a measured number.
     statements: coverage?.total?.statements?.pct ?? null,
