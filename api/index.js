@@ -242,6 +242,9 @@ module.exports = async function handler(req, res) {
       repo: 'https://github.com/moamen-altanahy/sakana-search',
       live: process.env.LIVE_URL || 'https://sakana-search.vercel.app',
       staging: process.env.STAGING_URL || '',
+      dataPath: '/api/meta',
+      cacheText: 'cache: the district aggregates load once per process and are reused by every request',
+      auditText: 'admin key on the audit route, write rate limit on the shortlist',
       seedQuery: 'select count(*)::int as n from listings'
     }));
   }
