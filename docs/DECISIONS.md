@@ -40,3 +40,11 @@ listing id and the request id.
 - The limiter is per warm instance, not global (see `docs/ARCHITECTURE.md`).
 - No managed Postgres backups: the restore drill in CI plus a scheduled `pg_dump` is the story.
 - Cold starts add about a second to the first request after idle.
+
+## Deploy budget
+
+The host allows one hundred deployments a day across the whole programme, and a deploy hook and
+a git push spend the same allowance. That is why this repository deploys once per project per
+day, from a push to `main` (production) or `staging` (staging), and only when the work is
+batched. No deploy is spent to look at a setting or a route: a change is checked locally or it
+shows up on the next real deploy.
