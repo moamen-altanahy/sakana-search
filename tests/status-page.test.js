@@ -35,7 +35,7 @@ test('the page carries one row per item of the standard', async () => {
 test('a row without evidence reads Pending and says why', async () => {
   await withStatusFile({ generated: false }, async () => {
     const html = await page.render({ ...base, staging: '' });
-    assert.match(html, /Pending: staging is a second deployment with its own database/);
+    assert.match(html, /Pending: the staging deployment does not exist yet/);
     assert.match(html, /Pending: the end-to-end run has not yet proven the refusal and the audit row/);
   });
 });
@@ -61,7 +61,9 @@ test('the staging row names the host, and warns only where the host sleeps', asy
   const vercel = page.stagingText('https://sakana-staging.vercel.app');
   assert.match(vercel, /on <code>sakana-staging\.vercel\.app<\/code>/);
   assert.doesNotMatch(vercel, /sleeps when idle/);
-  assert.match(page.stagingText(''), /^Pending:/);
+  assert.match(page.stagingText(''), /^Pending: the staging deployment does not exist yet/);
+  // No host may be printed when no host serves it.
+  assert.doesNotMatch(page.stagingText(''), /https?:\/\//);
 });
 
 test('a security row that has not been proven stays Pending even with numbers present', async () => {
@@ -69,5 +71,14 @@ test('a security row that has not been proven stays Pending even with numbers pr
     const html = await page.render({ ...base, staging: '' });
     assert.match(html, /Pending: the end-to-end run has not yet proven/);
     assert.match(html, /restore drill: Pending - the drill has not passed in a run yet/);
+    assert.match(html, /Pending: the row count could not be read from the database/);
+  });
+});
+
+test('a run with a failing test does not show a green tests row', async () => {
+  await withStatusFile({ generated: true, tests: { total: 33, failed: 3 }, coverage: { lines: 80 } }, async () => {
+    const html = await page.render({ ...base, staging: '' });
+    assert.match(html, /33 passing, 3 failing/);
+    assert.match(html, /<td class="v bad">33 passing, 3 failing/);
   });
 });
