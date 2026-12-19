@@ -61,7 +61,8 @@ const main = async () => {
 
   const page = await get('/status');
   check('the status page is served as HTML', page.status === 200 && /text\/html/.test(page.headers.get('content-type') || ''), page.headers.get('content-type'));
-  check('the status page names the numbers it shows', /automated tests/i.test(page.text) && /coverage/i.test(page.text));
+  check('the status page carries the nine sections', (page.text.match(/<tr>/g) || []).length === 9, String((page.text.match(/<tr>/g) || []).length));
+  check('the status page names the staging host', /Staging/.test(page.text) && /on <code>|Pending: staging/.test(page.text));
 
   const meta = await get('/api/meta');
   check('meta lists the catalogue', meta.status === 200 && meta.body && meta.body.total > 0, JSON.stringify(meta.body && meta.body.total));
@@ -121,6 +122,48 @@ const main = async () => {
   check('the error summary counts the stored row', summary.status === 200 && summary.body && summary.body.count >= 1, JSON.stringify(summary.body));
   const emptyError = await post('/api/errors', {});
   check('an empty error report is rejected with 400', emptyError.status === 400, 'status ' + emptyError.status);
+
+  // SECURITY: the audit route refuses without the key, records the write that just happened, and
+  // the table itself refuses UPDATE and DELETE. The three together are the proof the status row needs.
+  const adminKey = process.env.ADMIN_KEY || 'e2e-admin-key';
+  const auditClosed = await get('/api/audit');
+  check('the audit log refuses a caller without the admin key', auditClosed.status === 401, 'status ' + auditClosed.status);
+  const auditWrong = await fetch(BASE + '/api/audit', { headers: { 'x-admin-key': 'not-the-key' } });
+  check('the audit log refuses a wrong key', auditWrong.status === 401, 'status ' + auditWrong.status);
+  const auditOpen = await fetch(BASE + '/api/audit', { headers: { 'x-admin-key': adminKey } });
+  const auditBody = auditOpen.status === 200 ? await auditOpen.json() : { entries: [] };
+  check('the audit log answers the admin key', auditOpen.status === 200, 'status ' + auditOpen.status);
+  const auditRow = (auditBody.entries || []).find((r) => r.entity === 'shortlist' && String(r.entity_id) === String(first ? first.id : '1'));
+  check('the write above left an audit row', !!auditRow, JSON.stringify((auditBody.entries || []).slice(0, 2)));
+  check('the audit row carries who, when, from where and which request',
+    !!auditRow && !!auditRow.actor && !!auditRow.at && !!auditRow.ip && !!auditRow.request_id,
+    auditRow ? JSON.stringify({ actor: auditRow.actor, at: auditRow.at, ip: auditRow.ip, rid: auditRow.request_id }) : 'no row');
+
+  // The trigger is what makes the log immutable; it can only be checked against the database.
+  if (process.env.DATABASE_URL) {
+    const { Client } = await import('pg');
+    const db = new Client({ connectionString: process.env.DATABASE_URL });
+    await db.connect();
+    try {
+      let updateRefused = false;
+      let deleteRefused = false;
+      try { await db.query("update audit_log set actor = 'tampered'"); } catch (e) { updateRefused = /append-only/.test(String(e.message)); }
+      try { await db.query('delete from audit_log'); } catch (e) { deleteRefused = /append-only/.test(String(e.message)); }
+      check('the audit table refuses UPDATE', updateRefused);
+      check('the audit table refuses DELETE', deleteRefused);
+    } finally {
+      await db.end();
+    }
+  } else {
+    check('the audit table trigger was checked against the database', false, 'DATABASE_URL is not set, so the trigger was not proven');
+  }
+  if (auditRow && auditRow.request_id && auditClosed.status === 401) {
+    console.log('SECURITY: refusal proven and audit row present');
+  }
+
+  const demo = await get('/demo');
+  check('the guided demo is served as HTML', demo.status === 200 && /text\/html/.test(demo.headers.get('content-type') || ''), 'status ' + demo.status);
+  check('the guided demo probes the audit route and the catalogue', /\/api\/audit/.test(demo.text) && /\/api\/meta/.test(demo.text));
 
   const notFound = await get('/api/does-not-exist');
   check('an unknown route answers 404 with a request id', notFound.status === 404 && notFound.body && !!notFound.body.request_id);

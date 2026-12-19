@@ -35,6 +35,36 @@ listing id and the request id.
 **Rejected:** constants in the code.
 **Why:** CI must be able to raise the limit to run the suite, and the write route keeps its own tighter budget.
 
+## D-006 — The audit log is append-only and staff-only
+
+**Chosen:** `GET /api/audit` requires `X-Admin-Key`, compared in constant time; with no key configured
+the route answers 401 instead of opening; the `audit_log` table carries a trigger that raises on
+UPDATE and DELETE. A shortlist change and its audit row commit in one transaction, so a write that
+cannot be audited is rolled back.
+**Rejected:** an audit write that logs its own failure and lets the change stand; an unauthenticated
+read; a table protected only by the application never issuing UPDATE.
+**Why:** a log a normal caller can read is a disclosure, and a log the application can edit is not
+evidence. The end-to-end suite proves all three: the refusal, the row (who, what, record, when, IP,
+request id) and the trigger's refusal of UPDATE and DELETE.
+
+## D-007 — The status page has nine rows and no typed numbers
+
+**Chosen:** one row per item of the production standard, rendered on the server from `status.json`
+(written by CI from the runners' own output) plus one live check. A row without evidence reads
+Pending and says what is missing. The staging row names the host and says when that host sleeps.
+**Rejected:** a dashboard assembled by hand; a row that shows a number with no link to the run that
+produced it; a staging row that prints a bare URL.
+**Why:** the page is the record a stranger reads. A number nobody can trace is a claim, and a bare
+staging URL makes a host's cold start look like a broken deployment.
+
+## D-008 — The guided demo only sends requests the API should refuse
+
+**Chosen:** `/demo` calls the live API: the audit route without a key, a listing id that is not a
+number, the real catalogue, and the health check. It prints each real answer.
+**Rejected:** a demo that writes records to prove a write works.
+**Why:** a visitor can press every button without leaving data behind, and the refusals are the part
+of the app worth seeing anyway.
+
 ## Limits of the free tier
 
 - The limiter is per warm instance, not global (see `docs/ARCHITECTURE.md`).
