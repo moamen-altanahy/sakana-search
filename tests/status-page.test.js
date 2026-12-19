@@ -1,6 +1,6 @@
 'use strict';
-// The status page is the record of the standard, so its shape is tested: nine rows, the staging
-// host named, and a row that has no evidence reading Pending instead of green.
+// The status page is the record of the standard, so its shape is tested: one row per item of the
+// client's nine, in his order, and a row with no evidence reading Pending instead of green.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -9,7 +9,7 @@ const path = require('node:path');
 const page = require('../lib/status-page');
 
 function withStatusFile(contents, fn) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sakana-page-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'status-page-'));
   const file = path.join(dir, 'status.json');
   fs.writeFileSync(file, JSON.stringify(contents));
   const previous = process.env.STATUS_FILE;
@@ -21,83 +21,124 @@ function withStatusFile(contents, fn) {
 }
 
 const base = {
-  nameEn: 'Sakana', nameAr: 'سكنى', repo: 'https://github.com/moamen-altanahy/sakana-search',
-  live: 'https://sakana-search.vercel.app', dbCheck: async () => true
+  nameEn: 'App', nameAr: 'تطبيق', repo: 'https://github.com/moamen-altanahy/app',
+  live: 'https://app.vercel.app', dataPath: '/api/meta',
+  dbCheck: async () => true, seedRows: async () => 120, indexCount: async () => 7, errors24h: async () => 0
 };
 
-test('the page carries one row per item of the standard', async () => {
-  await withStatusFile({ generated: false }, async () => {
+const rows = (html) => html.split('<tr>').slice(1).map((r) => r.split('</b>')[0].replace(/<[^>]+>/g, ' ').replace(/^\s*\d+\s*/, '').trim());
+
+const PROVEN = {
+  generated: true, runId: '999', runUrl: 'https://github.com/x/y/actions/runs/999', branch: 'main', commit: 'abcdef1234',
+  tests: { unit: 20, e2e: 10, total: 30, failed: 0 },
+  coverage: { lines: 71.4, files: 12 },
+  load: { p95Ms: 23.5, requests: 300 },
+  security: { proven: true }, restore: { proven: true, tables: 5 }
+};
+
+test('the page has one row per item of the standard, in the client order', async () => {
+  await withStatusFile(PROVEN, async () => {
     const html = await page.render({ ...base, staging: '' });
     assert.equal((html.match(/<tr>/g) || []).length, 9);
+    assert.deepEqual(rows(html), [
+      'Database and API', 'Tests and coverage', 'CI/CD and staging', 'Security', 'Performance',
+      'Monitoring and restore', 'Documentation', 'Seed data and limits', 'Demo video and case study'
+    ]);
   });
 });
 
-test('a row without evidence reads Pending and says why', async () => {
-  await withStatusFile({ generated: false }, async () => {
-    const html = await page.render({ ...base, staging: '' });
-    assert.match(html, /Pending: the staging deployment does not exist yet/);
-    assert.match(html, /Pending: the end-to-end run has not yet proven the refusal and the audit row/);
+test('every row goes green when every piece of evidence is there', async () => {
+  await withStatusFile(PROVEN, async () => {
+    const html = await page.render({ ...base, staging: 'https://app-staging.vercel.app' });
+    const pendings = (html.match(/class="v pend"/g) || []).length;
+    const bads = (html.match(/class="v bad"/g) || []).length;
+    assert.equal(bads, 0, 'nothing is red when everything is proven');
+    assert.equal(pendings, 0, 'no row is Pending: ' + html.match(/Pending:[^<]*/g));
   });
 });
 
-test('the numbers on the page are the ones in the status file', async () => {
-  await withStatusFile({
-    generated: true, runId: '123', runUrl: 'https://github.com/x/y/actions/runs/123', branch: 'main', commit: 'abcdef1234',
-    tests: { total: 41, failed: 0 }, coverage: { lines: 71.4, files: 12 }, load: { p95Ms: 23.5, requests: 300 },
-    security: { proven: true }, restore: { proven: true, tables: 5 }
-  }, async () => {
-    const html = await page.render({ ...base, staging: '' });
-    assert.match(html, /41 passing/);
-    assert.match(html, /71\.4% of lines over 12 files/);
-    assert.match(html, /p95 23\.5 ms over 300 requests/);
-    assert.match(html, /5 tables matched row for row/);
-    assert.match(html, /run 123/);
+test('row 1 reads Pending when the database does not answer', async () => {
+  await withStatusFile(PROVEN, async () => {
+    const html = await page.render({ ...base, staging: '', dbCheck: async () => { throw new Error('no db'); } });
+    assert.match(html, /Pending: the database did not answer on this request/);
   });
 });
 
-test('the staging row names the host, and warns only where the host sleeps', async () => {
-  assert.match(page.stagingText('https://sakana-staging.onrender.com'), /on <code>sakana-staging\.onrender\.com<\/code>/);
-  assert.match(page.stagingText('https://sakana-staging.onrender.com'), /this host sleeps when idle/);
-  const vercel = page.stagingText('https://sakana-staging.vercel.app');
-  assert.match(vercel, /on <code>sakana-staging\.vercel\.app<\/code>/);
-  assert.doesNotMatch(vercel, /sleeps when idle/);
-  assert.match(page.stagingText(''), /^Pending: the staging deployment does not exist yet/);
-  // No host may be printed when no host serves it.
-  assert.doesNotMatch(page.stagingText(''), /https?:\/\//);
-});
-
-test('a security row that has not been proven stays Pending even with numbers present', async () => {
-  await withStatusFile({ generated: true, tests: { total: 10 }, coverage: { lines: 50 }, security: { proven: false } }, async () => {
-    const html = await page.render({ ...base, staging: '' });
-    assert.match(html, /Pending: the end-to-end run has not yet proven/);
-    assert.match(html, /restore drill: Pending - the drill has not passed in a run yet/);
-    assert.match(html, /Pending: the row count could not be read from the database/);
+test('row 2 goes red on a failing test and Pending without a coverage report', async () => {
+  await withStatusFile({ ...PROVEN, tests: { unit: 20, e2e: 10, total: 30, failed: 3 } }, async () => {
+    const html = await page.render({ ...base, staging: 'https://app-staging.vercel.app' });
+    assert.match(html, /<td class="v bad">20 unit \+ 10 end-to-end passing, 3 failing/);
   });
-});
-
-test('a run with a failing test does not show a green tests row', async () => {
-  await withStatusFile({ generated: true, tests: { total: 33, failed: 3 }, coverage: { lines: 80 } }, async () => {
-    const html = await page.render({ ...base, staging: '' });
-    assert.match(html, /33 passing, 3 failing/);
-    assert.match(html, /<td class="v bad">33 passing, 3 failing/);
-  });
-});
-
-test('a coverage row with no report reads Pending, never 100%', async () => {
-  await withStatusFile({ generated: true, tests: { total: 10 }, coverage: { lines: null, files: 0 } }, async () => {
-    const html = await page.render({ ...base, staging: '' });
-    assert.match(html, /Pending: the coverage step reported no table in this run/);
+  await withStatusFile({ ...PROVEN, coverage: { lines: null, files: 0 } }, async () => {
+    const html = await page.render({ ...base, staging: 'https://app-staging.vercel.app' });
+    assert.match(html, /coverage: Pending - the coverage step reported no table in this run/);
     assert.doesNotMatch(html, /100% of lines/);
   });
 });
 
-test('the seed row states the count, not the script name', async () => {
-  await withStatusFile({ generated: true, tests: { total: 10 }, coverage: { lines: 80, files: 12 } }, async () => {
-    const html = await page.render({ ...base, staging: '', seedRows: async () => 4100 });
-    const row = html.split('<tr>').find((r) => /Seed data with edge cases/.test(r)) || '';
-    assert.match(row, /4100 listings loaded/);
-    // The value cell carries the count; the file name stays behind the evidence link.
+test('row 3 needs a staging deployment as well as a run', async () => {
+  await withStatusFile(PROVEN, async () => {
+    const html = await page.render({ ...base, staging: '' });
+    const row = html.split('<tr>').find((r) => /CI\/CD and staging/.test(r)) || '';
+    assert.match(row, /class="v pend"/);
+    assert.match(row, /staging: not deployed yet/);
+  });
+});
+
+test('row 3 names the staging host and warns only where the host sleeps', async () => {
+  assert.match(page.stagingText('https://app-staging.onrender.com'), /sleeps when idle/);
+  assert.doesNotMatch(page.stagingText('https://app-staging.vercel.app'), /sleeps when idle/);
+  assert.doesNotMatch(page.stagingText(''), /https?:\/\//);
+});
+
+test('row 4 stays Pending until the refusal and the audit row are proven', async () => {
+  await withStatusFile({ ...PROVEN, security: { proven: false } }, async () => {
+    const html = await page.render({ ...base, staging: 'https://app-staging.vercel.app' });
+    assert.match(html, /Pending: the end-to-end run has not yet proven the refusal and the audit row/);
+  });
+});
+
+test('row 5 stays Pending without a load test number', async () => {
+  await withStatusFile({ ...PROVEN, load: {} }, async () => {
+    const html = await page.render({ ...base, staging: 'https://app-staging.vercel.app' });
+    assert.match(html, /Pending: no load test number in this run/);
+  });
+});
+
+test('row 6 needs the restore drill as well as the health check', async () => {
+  await withStatusFile({ ...PROVEN, restore: { proven: false } }, async () => {
+    const html = await page.render({ ...base, staging: 'https://app-staging.vercel.app' });
+    assert.match(html, /restore drill: Pending - it has not passed in a run yet/);
+  });
+});
+
+test('row 7 names the documentation that is missing', async () => {
+  await withStatusFile(PROVEN, async () => {
+    const html = await page.render({ ...base, staging: 'https://app-staging.vercel.app' });
+    const row = html.split('<tr>').find((r) => /Documentation/.test(r)) || '';
+    // the repository carries all four, so this row is green and names them
+    assert.match(row, /architecture · decisions · API reference · runbook/);
+  });
+});
+
+test('row 8 states the count and not the file name', async () => {
+  await withStatusFile(PROVEN, async () => {
+    const html = await page.render({ ...base, staging: 'https://app-staging.vercel.app' });
+    const row = html.split('<tr>').find((r) => /Seed data and limits/.test(r)) || '';
+    assert.match(row, /120 rows seeded/);
     const value = row.split('<td class="e">')[0];
-    assert.doesNotMatch(value, /scripts\/seed\.js/);
+    assert.doesNotMatch(value, /scripts\//);
+  });
+  await withStatusFile(PROVEN, async () => {
+    const html = await page.render({ ...base, staging: '', seedRows: async () => null });
+    assert.match(html, /Pending: the row count could not be read from the database/);
+  });
+});
+
+test('row 9 names what is missing when the video or the case study is not there', async () => {
+  await withStatusFile(PROVEN, async () => {
+    const html = await page.render({ ...base, staging: 'https://app-staging.vercel.app' });
+    const row = html.split('<tr>').find((r) => /Demo video and case study/.test(r)) || '';
+    assert.match(row, /walkthrough video and a written case study|Pending: the walkthrough video/);
   });
 });

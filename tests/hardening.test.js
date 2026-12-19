@@ -151,9 +151,9 @@ test('the status page is served at /status with the nine sections', async () => 
   await handler(fakeReq({ url: '/status' }), res);
   assert.equal(res.statusCode, 200);
   assert.match(res.headers['content-type'], /text\/html/);
-  assert.match(res.raw, /Security and audit log/);
-  assert.match(res.raw, /Staging/);
-  assert.match(res.raw, /Seed data with edge cases/);
+  assert.match(res.raw, /Security/);
+  assert.match(res.raw, /CI\/CD and staging/);
+  assert.match(res.raw, /Seed data and limits/);
   assert.equal((res.raw.match(/<tr>/g) || []).length, 9, 'nine rows, one per standard item');
 });
 
