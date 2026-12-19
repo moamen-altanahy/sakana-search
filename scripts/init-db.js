@@ -26,6 +26,12 @@ CREATE TABLE IF NOT EXISTS listings (
 CREATE INDEX IF NOT EXISTS listings_hood_idx ON listings (neighbourhood);
 CREATE INDEX IF NOT EXISTS listings_price_idx ON listings (price);
 CREATE INDEX IF NOT EXISTS listings_guests_idx ON listings (accommodates);
+CREATE TABLE IF NOT EXISTS company_limits (
+  key text PRIMARY KEY,
+  value numeric NOT NULL,
+  note_ar text,
+  note_en text
+);
 CREATE TABLE IF NOT EXISTS districts (
   name text PRIMARY KEY,
   listings int NOT NULL,

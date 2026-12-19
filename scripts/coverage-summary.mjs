@@ -11,8 +11,9 @@ import { dirname } from 'node:path';
 const [src = 'coverage.txt', out = 'coverage/coverage-summary.json'] = process.argv.slice(2);
 const text = readFileSync(src, 'utf8');
 const lines = text.split('\n');
-const allFiles = lines.find((l) => /^\s*#?\s*all files\s*\|/i.test(l)) || '';
-const fileRows = lines.filter((l) => /^\s*#?\s*\S+.*\|\s*\d/.test(l) && !/all files|^\s*#?\s*file\s*\|/i.test(l));
+// the spec reporter prefixes every line with a marker, so the match allows any short prefix
+const allFiles = lines.find((l) => /all files\s*\|/i.test(l)) || '';
+const fileRows = lines.filter((l) => /\|\s*\d/.test(l) && !/all files|file\s*\|\s*line %/i.test(l));
 
 const cells = allFiles.split('|').map((c) => c.replace(/^#\s*/, '').trim());
 const pct = (i) => {

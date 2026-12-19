@@ -248,7 +248,7 @@ module.exports = async function handler(req, res) {
       seedQuery: 'select count(*)::int as n from listings'
     }));
   }
-  if (method === 'GET' && rawPath === '/demo') return html(res, DEMO_PAGE.page({ repo: 'https://github.com/moamen-altanahy/sakana-search' }));
+  if (method === 'GET' && rawPath === '/demo') return html(res, DEMO_PAGE.page({ name: 'Sakana property search', nameAr: 'سكنى - عرض تجريبي موجّه', repo: 'https://github.com/moamen-altanahy/sakana-search' }));
   if (method === 'GET' && path.length <= 1 && STATIC_FILES[path[0] || ''] && serveStatic(res, path[0] || '')) return;
   try {
     if (!path.length) return json(res, 200, { ok: true, app: 'sakana' });
@@ -289,6 +289,19 @@ module.exports = async function handler(req, res) {
         return json(res, 401, { error: '\u0633\u062c\u0644 \u0627\u0644\u062a\u062f\u0642\u064a\u0642 \u0644\u0644\u0645\u0633\u0624\u0648\u0644\u064a\u0646 \u0628\u0633 (X-Admin-Key)', request_id: rid });
       }
       return json(res, 200, { entries: await AUDIT.recent({ query }, q.limit) });
+    }
+    if (path[0] === 'limits' && method === 'GET') {
+      // The limits the app enforces, read from the database the seed fills.
+      let rows = [];
+      try {
+        ({ rows } = await query('SELECT key, value, note_ar, note_en FROM company_limits ORDER BY key'));
+      } catch (e) { rows = []; }
+      if (rows.length) return json(res, 200, { source: 'database', limits: rows });
+      return json(res, 200, { source: 'configuration', limits: [
+        { key: 'page_size', value: C.PAGE_SIZE, note_en: 'listings per page' },
+        { key: 'max_compare', value: C.MAX_COMPARE, note_en: 'listings in one comparison' },
+        { key: 'max_price', value: 1000000, note_en: 'highest price a filter accepts' }
+      ] });
     }
     if (path[0] === 'meta') return json(res, 200, await meta());
     if (path[0] === 'listings') return json(res, 200, await listings(q));
