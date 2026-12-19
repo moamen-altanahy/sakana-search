@@ -1,23 +1,42 @@
 // Turns the coverage table Node prints into coverage-summary.json, the shape scripts/status-report.mjs reads.
 // Usage: node scripts/coverage-summary.mjs coverage.txt coverage/coverage-summary.json
+//
+// A percentage is only written when the table actually has file rows. When no test file runs, Node
+// still prints a table with "all files | 100.00 | 100.00 | 100.00" and no files above it - a number
+// that means "nothing was measured", not "everything was covered". In that case the percentages are
+// written as null and the status page shows Pending instead of a perfect score nobody earned.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const [src = 'coverage.txt', out = 'coverage/coverage-summary.json'] = process.argv.slice(2);
 const text = readFileSync(src, 'utf8');
-const line = text.split('\n').find((l) => /all files/i.test(l)) || '';
-const nums = (line.match(/\d+(\.\d+)?/g) || []).map(Number);
-const pct = (i) => (nums.length > i ? nums[i] : 0);
+const lines = text.split('\n');
+const allFiles = lines.find((l) => /^\s*#?\s*all files\s*\|/i.test(l)) || '';
+const fileRows = lines.filter((l) => /^\s*#?\s*\S+.*\|\s*\d/.test(l) && !/all files|^\s*#?\s*file\s*\|/i.test(l));
+
+const cells = allFiles.split('|').map((c) => c.replace(/^#\s*/, '').trim());
+const pct = (i) => {
+  const value = Number(cells[i]);
+  return Number.isFinite(value) && cells[i] !== '' ? value : null;
+};
+
+const measured = Boolean(allFiles) && fileRows.length > 0;
 const summary = {
   total: {
-    lines: { pct: pct(0) },
-    statements: { pct: pct(0) },
-    branches: { pct: pct(1) },
-    functions: { pct: pct(2) }
+    lines: { pct: measured ? pct(1) : null },
+    branches: { pct: measured ? pct(2) : null },
+    functions: { pct: measured ? pct(3) : null }
   },
+  files: fileRows.length,
   source: 'node --test --experimental-test-coverage',
-  raw: line.trim()
+  raw: allFiles.trim(),
+  note: measured ? null : 'the coverage table had no file rows: no test file ran, so nothing was measured'
 };
+
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(summary, null, 2));
-console.log(`coverage summary: lines ${summary.total.lines.pct}%, branches ${summary.total.branches.pct}%, functions ${summary.total.functions.pct}%`);
+if (!measured) {
+  console.log('coverage summary: nothing measured (no file rows in the table); percentages left null');
+} else {
+  console.log(`coverage summary: ${fileRows.length} files, lines ${summary.total.lines.pct}%, branches ${summary.total.branches.pct}%, functions ${summary.total.functions.pct}%`);
+}

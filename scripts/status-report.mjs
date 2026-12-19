@@ -73,10 +73,13 @@ const status = {
     : null,
   tests: { unit, integration: 0, e2e: e2ePassed, total, passed: total, failed: unitFailed + e2eFailed },
   coverage: {
-    statements: coverage?.total?.statements?.pct ?? 0,
-    branches: coverage?.total?.branches?.pct ?? 0,
-    functions: coverage?.total?.functions?.pct ?? 0,
-    lines: coverage?.total?.lines?.pct ?? 0
+    // null, not 0: a coverage step that produced no table must not read as a measured number.
+    statements: coverage?.total?.statements?.pct ?? null,
+    branches: coverage?.total?.branches?.pct ?? null,
+    functions: coverage?.total?.functions?.pct ?? null,
+    lines: coverage?.total?.lines?.pct ?? null,
+    files: coverage?.files ?? 0,
+    note: coverage?.note ?? null
   },
   load: { p95Ms: load?.p95Ms ?? null, requests: load?.requests ?? 0, errors: load?.errors ?? 0 },
   security: { proven: securityProven },
