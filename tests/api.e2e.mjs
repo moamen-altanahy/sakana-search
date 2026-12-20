@@ -62,7 +62,7 @@ const main = async () => {
   const page = await get('/status');
   check('the status page is served as HTML', page.status === 200 && /text\/html/.test(page.headers.get('content-type') || ''), page.headers.get('content-type'));
   check('the status page carries the nine sections', (page.text.match(/<tr>/g) || []).length === 9, String((page.text.match(/<tr>/g) || []).length));
-  check('the status page names the staging host', /Staging/.test(page.text) && /on <code>|Pending: staging/.test(page.text));
+  check('the status page names the staging host', /staging:/i.test(page.text) && /(vercel\.app|not deployed yet)/i.test(page.text));
 
   const meta = await get('/api/meta');
   check('meta lists the catalogue', meta.status === 200 && meta.body && meta.body.total > 0, JSON.stringify(meta.body && meta.body.total));
@@ -79,7 +79,7 @@ const main = async () => {
   const ascending = prices.every((p, i) => i === 0 || prices[i - 1] <= p);
   check('the price sort really sorts', ascending, prices.slice(0, 5).join(','));
 
-  const empty = await get('/api/listings?maxPrice=1');
+  const empty = await get('/api/listings?district=No%20Such%20District');
   check('an impossible filter returns an empty page, not an error', empty.status === 200 && empty.body && empty.body.total === 0 && empty.body.listings.length === 0, JSON.stringify(empty.body && empty.body.total));
 
   const badSort = await get('/api/listings?sort=drop%20table');
