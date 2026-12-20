@@ -262,6 +262,19 @@ module.exports = async function handler(req, res) {
       return json(res, 404, { error: 'the recording is not in this build' });
     }
   }
+  // The portfolio reads this at request time, so its numbers cannot drift from the run that
+  // produced them. Public and secret-free; the browser only needs this origin allowed.
+  if (method === 'GET' && rawPath === '/status.json') {
+    try {
+      const health = await KIT.healthPayload({ db: () => query('select 1') });
+      const payload = await KIT.statusPayload({ health: health, query: query });
+      res.setHeader('Access-Control-Allow-Origin', 'https://moamen-altanahy.github.io');
+      res.setHeader('Vary', 'Origin');
+      return json(res, 200, payload);
+    } catch (e) {
+      return json(res, 503, { error: 'status is not available right now' });
+    }
+  }
   if (method === 'GET' && rawPath === '/demo') return html(res, DEMO_PAGE.page({ name: 'Sakana property search', nameAr: 'سكنى - عرض تجريبي موجّه', repo: 'https://github.com/moamen-altanahy/sakana-search' }));
   if (method === 'GET' && path.length <= 1 && STATIC_FILES[path[0] || ''] && serveStatic(res, path[0] || '')) return;
   try {

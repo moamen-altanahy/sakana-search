@@ -62,6 +62,9 @@ const main = async () => {
   const page = await get('/status');
   check('the status page is served as HTML', page.status === 200 && /text\/html/.test(page.headers.get('content-type') || ''), page.headers.get('content-type'));
   check('the status page carries the nine sections', (page.text.match(/<tr>/g) || []).length === 9, String((page.text.match(/<tr>/g) || []).length));
+  const statusJson = await fetch(BASE + '/status.json', { headers: { Origin: 'https://moamen-altanahy.github.io' } });
+  check('status.json allows the portfolio origin', statusJson.status === 200 && statusJson.headers.get('access-control-allow-origin') === 'https://moamen-altanahy.github.io', statusJson.status + ' ' + statusJson.headers.get('access-control-allow-origin'));
+
   check('the status page names the staging host', /staging:/i.test(page.text) && /(vercel\.app|not deployed yet)/i.test(page.text));
 
   const meta = await get('/api/meta');
