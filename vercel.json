@@ -30,13 +30,7 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 15,
-      "includeFiles": [
-        "index.html",
-        "ui.js",
-        "styles.css",
-        "case-study.html",
-        "docs/walkthrough-video.mp4"
-      ]
+      "includeFiles": "{index.html,ui.js,styles.css,case-study.html,docs/walkthrough-video.mp4}"
     }
   }
 }
