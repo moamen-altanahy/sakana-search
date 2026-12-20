@@ -266,8 +266,9 @@ module.exports = async function handler(req, res) {
   // produced them. Public and secret-free; the browser only needs this origin allowed.
   if (method === 'GET' && rawPath === '/status.json') {
     try {
-      const health = await KIT.healthPayload({ db: () => query('select 1') });
-      const payload = await KIT.statusPayload({ health: health, query: query });
+      // No database call here on purpose: the portfolio reads this on every page view, and the
+      // numbers are the CI record. /api/health runs the live check.
+      const payload = await KIT.statusPayload({});
       res.setHeader('Access-Control-Allow-Origin', 'https://moamen-altanahy.github.io');
       res.setHeader('Vary', 'Origin');
       return json(res, 200, payload);
