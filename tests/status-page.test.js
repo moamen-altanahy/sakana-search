@@ -60,7 +60,7 @@ test('every row goes green when every piece of evidence is there', async () => {
 test('row 1 reads Pending when the database does not answer', async () => {
   await withStatusFile(PROVEN, async () => {
     const html = await page.render({ ...base, staging: '', dbCheck: async () => { throw new Error('no db'); } });
-    assert.match(html, /Pending: the database did not answer on this request/);
+    assert.match(html, /Pending: the database did not answer on the last measurement/);
   });
 });
 
