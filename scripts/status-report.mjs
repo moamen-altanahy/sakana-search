@@ -103,6 +103,7 @@ const status = {
   load: { p95Ms: load?.p95Ms ?? null, requests: load?.requests ?? 0, errors: load?.errors ?? 0 },
   security: { proven: securityProven },
   restore: { proven: restoreProven, tables: drill && drill.tables ? Object.keys(drill.tables).length : 0 },
+  staging: staging || null,
   whatsNew: (readJson(whatsNewPath)?.items ?? [])
 };
 writeFileSync(out, JSON.stringify(status, null, 2));
