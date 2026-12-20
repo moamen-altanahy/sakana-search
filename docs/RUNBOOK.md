@@ -1,74 +1,87 @@
-# Runbook — Sakana property search
+# Runbook — Sakana
 
-## Check the service
+## 1. Check the service
 
 ```bash
-curl -s https://sakana-search.vercel.app/api/health | jq .        # 200 and every check ok
-curl -s https://sakana-search.vercel.app/api/status | jq '.live'  # the numbers the page shows
+curl -s https://sakana-search.vercel.app/api/health | jq .
+curl -s https://sakana-search.vercel.app/api/meta | jq .
+curl -s https://sakana-search.vercel.app/api/status | jq '.tests, .load.p95Ms'
 ```
 
-## Run it locally
+`/api/health` checks the database on every call and answers 503 when it cannot reach it. `/api/meta`
+returns the catalogue totals, the fastest way to see that the seed landed.
+
+## 2. Run it locally
 
 ```bash
-cp .env.example .env          # DATABASE_URL
 npm ci
-npm run db:init && npm run db:seed
-npm run dev                   # http://localhost:3000
+export DATABASE_URL="postgresql://user:pass@host/db?sslmode=require"
+node scripts/init-db.js      # creates listings, districts, shortlist and the ops tables
+node scripts/seed.js         # loads the 910 listings and the district medians
+node server.js               # http://127.0.0.1:3000, API plus the static page
 ```
 
-## Run the tests the way CI does
+## 3. Environment
+
+| Variable | Meaning |
+| --- | --- |
+| `DATABASE_URL` | Postgres connection string, required |
+| `APP_NAME`, `APP_VERSION` | reported on `/api/health` |
+| `THROTTLE_LIMIT`, `READ_LIMIT`, `WRITE_LIMIT` | request budgets; CI raises all three |
+| `PORT` | port for `server.js`, 3000 by default |
+
+## 4. Tests, the way CI runs them
 
 ```bash
-node --test --experimental-test-coverage tests/
-npm run db:init && npm run db:seed && npm run dev &
-BASE_URL=http://127.0.0.1:3000 node tests/api.e2e.mjs
-node scripts/load-test.mjs
-node scripts/backup-restore-drill.mjs
+node --test --experimental-test-coverage tests/   # unit and hardening tests with coverage
+node tests/api.e2e.mjs                            # end-to-end against a running app (BASE_URL)
+node scripts/load-test.mjs                        # 300 requests, p95 budget 2000 ms
+node scripts/backup-restore-drill.mjs             # dump → scratch DB → compare → drop
+node scripts/verify-live.js                       # the whole flow against the deployed API
+node scripts/status-report.mjs                    # writes status.json from those outputs
 ```
 
-The drill refuses to run when `pg_dump`'s major version differs from the server's, and it compares
-row counts table by table before it says ok. Read `drill.json`, not the job's colour.
+`npm test` runs `node --test tests/*.test.js`, which is the quick loop.
 
-## Read the audit log
+## 5. Deploy
+
+Two deployments: push to `main` builds the API on Vercel, and the static page is published from the same
+branch to GitHub Pages. `DATABASE_URL` and the limits live in the Vercel project. CI commits the fresh
+`status.json`, and that commit is the deployment that carries the numbers.
+
+## 6. Rollback
+
+Revert the commit on `main` and push: Vercel redeploys the previous build and Pages republishes. The
+database is external, so a rollback does not touch data, and `scripts/init-db.js` only creates tables.
+
+## 7. Backup and restore
 
 ```bash
-curl -s -H "X-Admin-Key: $ADMIN_KEY" https://sakana-search.vercel.app/api/audit | jq '.entries[0]'
+node scripts/backup-restore-drill.mjs                 # dump, restore into a scratch database, compare counts
+pg_dump "$DATABASE_URL" -Fc > sakana-$(date +%F).dump
+pg_restore -d "$DATABASE_URL" --clean --if-exists sakana-$(date +%F).dump
 ```
 
-Without the key the route answers 401, and with no `ADMIN_KEY` configured on the deployment it also
-answers 401: an unset setting is a closed door, not an open one. The table refuses UPDATE and DELETE
-by trigger, so a correction is a new row, never an edit.
+The drill is the only restore that is proven; keep an export off the host.
 
-## The guided demo
+## 8. Data
 
-`/demo` is part of the app, not a separate page: each button sends a real request to the live API and
-prints the real answer. It is the fastest way to see the refusal, the validation error and the health
-check without a terminal.
+`scripts/fetch-data.py` downloads the Inside Airbnb Istanbul snapshot (2026-09-25, 24,553 listings) and
+cleans it; `scripts/seed.js` picks the 910 listings deterministically and loads them with the district
+medians. Re-running the seed against the same snapshot produces the same 910 rows.
 
-## Deploy
+## 9. When something looks wrong
 
-- `main` deploys to production; the deploy step runs only after the test job passes.
-- After a deploy, open `/status` on the new deployment and confirm the numbers match the run.
+1. `curl -s <base>/api/health | jq .` — the database check is here.
+2. `<base>/api/meta` — a zero count means the seed did not run.
+3. `<base>/api/status` — the numbers of the last run, with the run link.
+4. `X-Request-ID` from the response header, then grep the logs for it.
+5. `curl -s <base>/api/errors/summary` — client-side errors in the last 24 hours.
 
-## Backup and restore
-
-```bash
-pg_dump "$DATABASE_URL" -Fc -f backup-$(date +%F).dump      # export
-node scripts/backup-restore-drill.mjs                       # restore into a scratch database and compare counts
-pg_restore --clean --no-owner -d "$DATABASE_URL" backup-YYYY-MM-DD.dump   # only after the drill passed
-```
-
-## When something is wrong
-
-| Symptom | First check | Then |
+| Symptom | Likely cause | What to do |
 | --- | --- | --- |
-| `/api/health` returns 503 | the `checks.db` object | is `DATABASE_URL` reachable? connection limit reached? |
-| the status page shows old numbers | the last run on `main` | did the `[skip ci]` status commit land? re-run the workflow |
-| 429 on normal use | `READ_LIMIT` / `WRITE_LIMIT` | raise it, or wait for the window |
-| slow responses | the access log's `ms` and the load test p95 | missing index on the filtered column, or a cold start |
-
-## Access and secrets
-
-`DATABASE_URL` lives in the Vercel project environment and in the GitHub Actions secret of the same
-name. `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` live in GitHub secrets. Nothing is
-committed. Rotation: recreate the value at the provider, update both places, redeploy.
+| CORS error in the browser | the page's origin is not in the allowlist | check `lib/hardening.js`; only the app origin and localhost are allowed |
+| Every listing missing | seed not run, or `DATABASE_URL` wrong | re-run `node scripts/seed.js` |
+| `429` on shortlist save | the write budget | wait; raise `WRITE_LIMIT` only for a test run |
+| Stay total looks high | the listing has a minimum stay longer than the nights chosen | expected: `stayTotal` prices the minimum |
+| Status numbers contradict each other | the committed `status.json` came from a bad run | re-run the pipeline; the file is generated, not typed |

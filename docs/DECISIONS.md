@@ -1,80 +1,72 @@
-# Technical decisions — Sakana property search
+# Technical decisions — Sakana
 
-## D-001 — The status numbers are a file written by CI, never typed by hand
+Format: what was chosen, what was rejected, why, and what it costs. The file that carries each decision is
+named so the reader can check it.
 
-**Chosen:** `scripts/status-report.mjs` reads `junit.xml`, the coverage table, `load-results.json`
-and the end-to-end log, and writes `status.json`; CI commits it back to `main` with `[skip ci]`.
-**Rejected:** a status page with numbers in the HTML.
-**Why:** a number a person can type drifts from the truth, and then every claim on the site is worth less.
-**Cost:** the workflow needs write permission to push the file back.
+## D-001 — The UI is static and the API is a separate deployment
 
-## D-002 — The health check asks the database
+**Chosen.** `index.html` and `ui.js` on GitHub Pages, the API on Vercel, CORS restricted to the app origin
+and localhost.
+**Rejected.** Serving the page from the API function, one deploy unit.
+**Why.** The page has no build step; keeping it static means a UI change never risks the API.
+**Cost.** Two deploys to keep in step, and CORS has to be right or nothing works.
 
-**Chosen:** `/api/health` runs `select 1` and returns 503 with the failing check when it does not answer.
-**Rejected:** a static `{ok:true}`.
-**Why:** a process that is up while the database is down is not healthy, and a monitor that cannot
-tell the difference is decoration.
+## D-002 — Filters are whitelisted in code
 
-## D-003 — Error tracking is internal
+**Chosen.** `buildFilters` in `lib/calc.js` validates district and room type against known values, parses
+prices as positive numbers, whitelists the sort, and builds the WHERE clause with parameters.
+**Rejected.** Building the WHERE clause from the query string.
+**Why.** The filter is the most attacked part of a search page; a whitelist makes an unexpected value fall
+back to a default instead of reaching the database.
+**Cost.** Adding a filter is a change in two places, not a parameter.
 
-**Chosen:** the browser posts uncaught errors to `/api/errors`; the row keeps message, stack, url,
-user agent and request id; the status page shows the 24-hour count.
-**Rejected:** a third-party error service.
-**Why:** same information at this scale, no account, no data leaving the deployment.
+## D-003 — Minimum-stay pricing lives in one pure function
 
-## D-004 — The audit log is a table
+**Chosen.** `stayTotal(price, nights, minimumNights)` prices a stay shorter than the minimum at the minimum;
+every screen uses it.
+**Rejected.** Computing the total in SQL and again in the browser.
+**Why.** Two implementations drift, and then the compare panel disagrees with the listing page about the
+same four nights.
+**Cost.** A change to the rule is a deploy of the API, not a config change.
 
-**Chosen:** every add or remove in the shortlist writes a row in `audit_log` with the visitor id, the
-listing id and the request id.
-**Rejected:** a text log.
-**Why:** a row can be filtered, joined and kept; a line in stdout is gone when the instance recycles.
+## D-004 — District medians are a table, refreshed by the seed
 
-## D-005 — Rate limits are configuration
+**Chosen.** `districts` holds the count, median and mean nightly price per district, computed by SQL when
+the seed runs.
+**Rejected.** Computing the median per listing page, which turned one page into hundreds of queries.
+**Why.** A page now costs a small constant number of queries instead of one per row.
+**Cost.** The table is only as fresh as the last seed.
 
-**Chosen:** `READ_LIMIT`, `WRITE_LIMIT` and their windows come from the environment.
-**Rejected:** constants in the code.
-**Why:** CI must be able to raise the limit to run the suite, and the write route keeps its own tighter budget.
+## D-005 — The shortlist belongs to a visitor id, not an account
 
-## D-006 — The audit log is append-only and staff-only
+**Chosen.** A shortlist row is (visitor id, listing id), the id kept in the browser; a unique index makes a
+double save impossible, and an `audit_log` row records each change.
+**Rejected.** Requiring registration to save a listing.
+**Why.** The job is comparing flats, not managing an account; a login wall costs more users than the
+shortlist gains.
+**Cost.** No cross-device sync except by the same id; a cleared browser loses the shortlist.
 
-**Chosen:** `GET /api/audit` requires `X-Admin-Key`, compared in constant time; with no key configured
-the route answers 401 instead of opening; the `audit_log` table carries a trigger that raises on
-UPDATE and DELETE. A shortlist change and its audit row commit in one transaction, so a write that
-cannot be audited is rolled back.
-**Rejected:** an audit write that logs its own failure and lets the change stand; an unauthenticated
-read; a table protected only by the application never issuing UPDATE.
-**Why:** a log a normal caller can read is a disclosure, and a log the application can edit is not
-evidence. The end-to-end suite proves all three: the refusal, the row (who, what, record, when, IP,
-request id) and the trigger's refusal of UPDATE and DELETE.
+## D-006 — Rate limits are budgets from the environment
 
-## D-007 — The status page has nine rows and no typed numbers
+**Chosen.** A read budget and a tighter write budget (`READ_LIMIT`, `WRITE_LIMIT`, `THROTTLE_LIMIT`), all
+configurable so CI can raise them.
+**Rejected.** One constant for everything.
+**Why.** Reads are normal traffic, writes are the expensive ones, and CI has to run a load test.
+**Cost.** Counters are per warm instance, so the effective limit is per instance.
 
-**Chosen:** one row per item of the production standard, rendered on the server from `status.json`
-(written by CI from the runners' own output) plus one live check. A row without evidence reads
-Pending and says what is missing. The staging row names the host and says when that host sleeps.
-**Rejected:** a dashboard assembled by hand; a row that shows a number with no link to the run that
-produced it; a staging row that prints a bare URL.
-**Why:** the page is the record a stranger reads. A number nobody can trace is a claim, and a bare
-staging URL makes a host's cold start look like a broken deployment.
+## D-007 — Numbers on the status page are written by CI
 
-## D-008 — The guided demo only sends requests the API should refuse
-
-**Chosen:** `/demo` calls the live API: the audit route without a key, a listing id that is not a
-number, the real catalogue, and the health check. It prints each real answer.
-**Rejected:** a demo that writes records to prove a write works.
-**Why:** a visitor can press every button without leaving data behind, and the refusals are the part
-of the app worth seeing anyway.
+**Chosen.** `scripts/status-report.mjs` reads the JUnit report, the coverage summary, the load output and
+the drill output and writes `status.json`; `/status` renders it and CI commits it back.
+**Rejected.** Numbers typed into the page.
+**Why.** The page has to describe the run that produced the deployment.
+**Cost.** CI needs write permission, and the status commit itself deploys. The committed file currently
+contradicts itself (33 passed and 3 failed in the same run), which is exactly the defect the
+generated-file rule is meant to expose.
 
 ## Limits of the free tier
 
-- The limiter is per warm instance, not global (see `docs/ARCHITECTURE.md`).
-- No managed Postgres backups: the restore drill in CI plus a scheduled `pg_dump` is the story.
-- Cold starts add about a second to the first request after idle.
-
-## Deploy budget
-
-The host allows one hundred deployments a day across the whole programme, and a deploy hook and
-a git push spend the same allowance. That is why this repository deploys once per project per
-day, from a push to `main` (production) or `staging` (staging), and only when the work is
-batched. No deploy is spent to look at a setting or a route: a change is checked locally or it
-shows up on the next real deploy.
+- No staging deployment with its own database.
+- Per-instance rate limits.
+- No managed backups: the restore drill plus a `pg_dump` is the story.
+- Coverage is measured only over the modules the tests load.
