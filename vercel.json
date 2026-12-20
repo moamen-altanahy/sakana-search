@@ -8,8 +8,12 @@
           "index.html",
           "ui.js",
           "styles.css",
-          "case-study.html"
-        ]
+          "case-study.html",
+          "status.json",
+          "docs/whats-new.json",
+          "docs/walkthrough-video.mp4"
+        ],
+        "maxDuration": 15
       }
     }
   ],
@@ -17,6 +21,12 @@
     {
       "src": "/(.*)",
       "dest": "api/index.js"
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/demo/video",
+      "destination": "/api/index"
     }
   ]
 }

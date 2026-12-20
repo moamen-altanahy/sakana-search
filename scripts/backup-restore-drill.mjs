@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const TABLES = ['listings', 'districts', 'shortlist'];
+const TABLES = (process.env.DRILL_TABLES || 'listings,districts,shortlist,audit_log,error_events').split(',').map((t) => t.trim()).filter(Boolean);
 const dbUrl = process.env.DATABASE_URL;
 if (!dbUrl) {
   console.error('DATABASE_URL is not set; the drill needs a database to dump');
@@ -26,6 +26,15 @@ const scratchUrl = (() => {
 })();
 const report = { ok: false, dumpBytes: 0, tables: {}, startedAt: new Date().toISOString() };
 try {
+  // The client that dumps must match the server's major version: pg_restore silently mis-reads a
+  // dump from a newer client, and a drill that "passed" on the wrong client proves nothing.
+  const clientMajor = Number((run('pg_dump', ['--version']).match(/(\d+)\.\d+/) || [])[1] || 0);
+  const serverMajor = Number(psql(dbUrl, 'show server_version').split('.')[0]);
+  report.clientMajor = clientMajor;
+  report.serverMajor = serverMajor;
+  if (!clientMajor || clientMajor !== serverMajor) {
+    throw new Error('pg_dump is version ' + clientMajor + ' and the server is ' + serverMajor + ': install the client that matches the server');
+  }
   run('pg_dump', [dbUrl, '-Fc', '-f', dump]);
   report.dumpBytes = Number(run('stat', ['-c', '%s', dump]));
   psql(dbUrl, `create database ${scratch}`);

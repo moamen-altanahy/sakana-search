@@ -34,6 +34,8 @@ jobs:
       READ_LIMIT: '100000'
       WRITE_LIMIT: '100000'
       NODE_ENV: test
+      # the audit log is read with this key; the e2e suite proves the route refuses without it
+      ADMIN_KEY: 'ci-admin-key-7f3c1d'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,10 +50,11 @@ jobs:
           npm run db:seed --if-present
       - name: Unit and integration tests with coverage
         run: |
+          set -eo pipefail
           node --test --experimental-test-coverage \
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=junit --test-reporter-destination=junit.xml \
-            tests/ 2>&1 | tee coverage.txt
+            tests/*.test.js 2>&1 | tee coverage.txt
           node scripts/coverage-summary.mjs coverage.txt coverage/coverage-summary.json
       - name: Start the app
         run: |
@@ -64,7 +67,9 @@ jobs:
       - name: End-to-end suite against the running app
         env:
           BASE_URL: http://127.0.0.1:3000
-        run: node tests/api.e2e.mjs 2>&1 | tee e2e.log
+        run: |
+          set -eo pipefail
+          node tests/api.e2e.mjs 2>&1 | tee e2e.log
       - name: Load test (p95 budget 2000 ms)
         env:
           LOAD_URL: http://127.0.0.1:3000/api/listings
@@ -90,6 +95,7 @@ jobs:
       - name: Backup and restore drill
         env:
           DRILL_OUT: drill.json
+          DRILL_TABLES: 'listings,districts,shortlist,audit_log,error_events'
         run: |
           set -eo pipefail
           export PATH=/usr/lib/postgresql/16/bin:$PATH
@@ -100,8 +106,11 @@ jobs:
           node scripts/status-report.mjs \
             --coverage coverage/coverage-summary.json \
             --junit junit.xml \
+            --node-test-log coverage.txt \
             --load load-results.json \
             --e2e-log e2e.log \
+            --drill drill.json \
+            --whats-new docs/whats-new.json \
             --out status.json
       - uses: actions/upload-artifact@v4
         if: always()
@@ -114,6 +123,7 @@ jobs:
             e2e.log
             load-results.json
             drill.log
+            drill.json
             status.json
       - name: Commit the status file so the deployment shows this run
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'

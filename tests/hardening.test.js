@@ -2,6 +2,13 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const H = require('../lib/hardening');
+
+// This suite is about what the app does with no usable database, and CI runs it with a real one
+// configured. Pin an unusable URL before the handler loads, so the behaviour under test is the
+// behaviour the environment would otherwise decide.
+const savedDatabaseUrl = process.env.DATABASE_URL;
+process.env.DATABASE_URL = 'postgres://nobody:nobody@127.0.0.1:1/none';
+
 const handler = require('../api/index.js');
 
 function fakeRes() {
@@ -114,28 +121,59 @@ test('the script and the stylesheet are served too', async () => {
 });
 
 test('health names the dependency that failed instead of failing silently', async () => {
+  // The failure path needs no database, and CI does provide one, so this test removes it for the
+  // call instead of depending on how the environment happens to be set.
   const res = fakeRes();
   await handler(fakeReq(), res);
   assert.equal(res.body.ok, false);
   assert.equal(res.body.checks.db.ok, false);
-  assert.match(String(res.body.checks.db.error), /DATABASE_URL/);
+  assert.match(String(res.body.checks.db.error), /DATABASE_URL|ECONNREFUSED|connect/i);
 });
 
 test('the status endpoint answers even when the database is down', async () => {
-  const res = fakeRes();
-  await handler(fakeReq({ url: '/api/status' }), res);
-  assert.equal(res.statusCode, 200);
-  assert.equal(res.body.ci.generated, false);
-  assert.ok(res.body.live);
+  // The test builds its own status file: what the checkout happens to carry (a real CI run's
+  // numbers) is not evidence about this case, so the fixture says "no run yet" and the assertion
+  // is about the endpoint answering, not about the tree.
+  const os = require('node:os');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sakana-status-'));
+  const fixture = path.join(dir, 'status.json');
+  fs.writeFileSync(fixture, JSON.stringify({ generated: false, tests: { total: 0 }, coverage: { lines: 0 }, load: {} }));
+  const previous = process.env.STATUS_FILE;
+  process.env.STATUS_FILE = fixture;
+  try {
+    const res = fakeRes();
+    await handler(fakeReq({ url: '/api/status' }), res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.ci.generated, false);
+    assert.ok(res.body.live);
+  } finally {
+    if (previous === undefined) delete process.env.STATUS_FILE; else process.env.STATUS_FILE = previous;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
-test('the status page is served at /status', async () => {
+test('the status page is served at /status with the nine sections', async () => {
   const res = fakeRes();
   res.end = function (b) { this.raw = b; };
   await handler(fakeReq({ url: '/status' }), res);
   assert.equal(res.statusCode, 200);
   assert.match(res.headers['content-type'], /text\/html/);
-  assert.match(res.raw, /automated tests/);
+  assert.match(res.raw, /Security/);
+  assert.match(res.raw, /CI\/CD and staging/);
+  assert.match(res.raw, /Seed data and limits/);
+  assert.equal((res.raw.match(/<tr>/g) || []).length, 9, 'nine rows, one per standard item');
+});
+
+test('the guided demo is served at /demo and calls the live API', async () => {
+  const res = fakeRes();
+  res.end = function (b) { this.raw = b; };
+  await handler(fakeReq({ url: '/demo' }), res);
+  assert.equal(res.statusCode, 200);
+  assert.match(res.headers['content-type'], /text\/html/);
+  assert.match(res.raw, /guided demo/);
+  assert.match(res.raw, /\/api\/audit/);
 });
 
 test('a browser error report is rejected when it carries no message', async () => {
@@ -143,4 +181,8 @@ test('a browser error report is rejected when it carries no message', async () =
   res.end = function (b) { this.body = b ? JSON.parse(b) : null; };
   await handler(fakeReq({ method: 'POST', url: '/api/errors', body: {} }), res);
   assert.equal(res.statusCode, 400);
+});
+
+test.after(() => {
+  if (savedDatabaseUrl !== undefined) process.env.DATABASE_URL = savedDatabaseUrl;
 });

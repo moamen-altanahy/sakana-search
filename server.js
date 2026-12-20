@@ -13,6 +13,9 @@ http.createServer((req, res) => {
     const name = u.pathname.replace(/^\/api\/?/, '').split('/')[0];
     return apiFor(KNOWN.includes(name) ? name : 'index')(req, res);
   }
+  // /status and /demo are rendered by the function, exactly as they are on the deployed host,
+  // so the local server and the e2e suite see the same pages a stranger sees.
+  if (u.pathname === '/status' || u.pathname === '/demo') return apiFor('index')(req, res);
   const file = u.pathname === '/' ? '/index.html' : u.pathname;
   const p = path.join(__dirname, file.replace(/\.\./g, ''));
   fs.readFile(p, (err, buf) => {

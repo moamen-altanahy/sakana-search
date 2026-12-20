@@ -1,4 +1,5 @@
 const { Client } = require('pg');
+const AUDIT = require('../lib/audit');
 const schema = `
 CREATE TABLE IF NOT EXISTS listings (
   id bigint PRIMARY KEY,
@@ -25,6 +26,12 @@ CREATE TABLE IF NOT EXISTS listings (
 CREATE INDEX IF NOT EXISTS listings_hood_idx ON listings (neighbourhood);
 CREATE INDEX IF NOT EXISTS listings_price_idx ON listings (price);
 CREATE INDEX IF NOT EXISTS listings_guests_idx ON listings (accommodates);
+CREATE TABLE IF NOT EXISTS company_limits (
+  key text PRIMARY KEY,
+  value numeric NOT NULL,
+  note_ar text,
+  note_en text
+);
 CREATE TABLE IF NOT EXISTS districts (
   name text PRIMARY KEY,
   listings int NOT NULL,
@@ -42,6 +49,11 @@ CREATE TABLE IF NOT EXISTS shortlist (
   const c = new Client({ connectionString: process.env.DATABASE_URL });
   await c.connect();
   await c.query(schema);
+  await c.query(`CREATE TABLE IF NOT EXISTS error_events (
+    id bigserial PRIMARY KEY, ts timestamptz NOT NULL DEFAULT now(), message text NOT NULL,
+    stack text, url text, user_agent text, request_id text)`);
+  // The audit table, its indexes and the trigger that refuses UPDATE and DELETE.
+  await AUDIT.ensure({ query: (text, params) => c.query(text, params) });
   const { rows } = await c.query("SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY 1");
   console.log('schema ready:', rows.map(r => r.table_name).join(', '));
   await c.end();

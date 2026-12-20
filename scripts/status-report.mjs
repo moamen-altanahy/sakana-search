@@ -10,14 +10,31 @@ const readJson = (p) => (p && existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')
 
 const coverage = readJson(arg('coverage', 'coverage/coverage-summary.json'));
 const junitPath = arg('junit', 'junit.xml');
+const nodeTestLog = arg('node-test-log', null);
 const load = readJson(arg('load', 'load-results.json'));
 const e2eLog = arg('e2e-log', 'e2e.log');
+const drill = readJson(arg('drill', 'drill.json'));
 const out = arg('out', 'status.json');
 const whatsNewPath = arg('whats-new', 'docs/whats-new.json');
 
+// node --test prints its own summary block ("# pass 12" / "# fail 0"); when that log is given it
+// is the source of the counts, because the junit reporter cannot see a test that never started.
+function nodeTestCounts(path) {
+  if (!path || !existsSync(path)) return null;
+  const text = readFileSync(path, 'utf8');
+  const pass = text.match(/^[^\n]*[#\u2139]?\s*pass (\d+)\s*$/m);
+  const fail = text.match(/^[^\n]*[#\u2139]?\s*fail (\d+)\s*$/m);
+  if (!pass) return null;
+  return { passed: Number(pass[1]), failed: fail ? Number(fail[1]) : 0 };
+}
+const fromNode = nodeTestCounts(nodeTestLog);
+
 let unit = 0;
 let unitFailed = 0;
-if (existsSync(junitPath)) {
+if (fromNode) {
+  unit = fromNode.passed;
+  unitFailed = fromNode.failed;
+} else if (existsSync(junitPath)) {
   const xml = readFileSync(junitPath, 'utf8');
   const suites = xml.match(/<testsuite\b[^>]*>/g) || [];
   for (const s of suites) {
@@ -31,14 +48,30 @@ if (existsSync(junitPath)) {
 }
 let e2ePassed = 0;
 let e2eFailed = 0;
+let e2eParsed = false;
 if (existsSync(e2eLog)) {
   const m = readFileSync(e2eLog, 'utf8').match(/RESULT:\s*(\d+)\s*passed,\s*(\d+)\s*failed/);
   if (m) {
     e2ePassed = Number(m[1]);
     e2eFailed = Number(m[2]);
+    e2eParsed = true;
   }
 }
-const total = unit + e2ePassed;
+const total = unit + unitFailed + e2ePassed + e2eFailed;
+const passed = unit + e2ePassed;
+const failed = unitFailed + e2eFailed;
+// A triple that cannot all be true is never published: the row reads Pending with this reason instead.
+const countsReason = (e2eLog && existsSync(e2eLog) && !e2eParsed)
+    ? 'the end-to-end log has no RESULT line, so its counts are unknown'
+    : (passed + failed !== total || failed > total - passed
+        ? `the counts cannot all be true: ${passed} passed + ${failed} failed out of ${total}`
+        : null);
+// The security row is green only when the end-to-end run proved the refusal and the audit row,
+// and the restore row only when a drill actually finished with ok: true and compared tables.
+const securityProven = Boolean(e2eLog && existsSync(e2eLog)
+  && /SECURITY: refusal proven and audit row present/.test(readFileSync(e2eLog, 'utf8')));
+const restoreProven = Boolean(drill && drill.ok === true
+  && drill.tables && Object.values(drill.tables).every((t) => t && t.match === true));
 const status = {
   generated: true,
   generatedAt: new Date().toISOString(),
@@ -48,14 +81,23 @@ const status = {
   runUrl: process.env.GITHUB_RUN_ID
     ? `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
     : null,
-  tests: { unit, integration: 0, e2e: e2ePassed, total, passed: total, failed: unitFailed + e2eFailed },
+  tests: { unit, integration: 0, e2e: e2ePassed, total, passed, failed, valid: countsReason === null, reason: countsReason },
   coverage: {
-    statements: coverage?.total?.statements?.pct ?? 0,
-    branches: coverage?.total?.branches?.pct ?? 0,
-    functions: coverage?.total?.functions?.pct ?? 0,
-    lines: coverage?.total?.lines?.pct ?? 0
+    // null, not 0: a coverage step that produced no table must not read as a measured number.
+    statements: coverage?.total?.statements?.pct ?? null,
+    branches: coverage?.total?.branches?.pct ?? null,
+    functions: coverage?.total?.functions?.pct ?? null,
+    lines: coverage?.total?.lines?.pct ?? null,
+    files: coverage?.files ?? 0,
+    // how many source files exist, and which ones the suite never loaded: the percentage is only
+    // honest when the reader can see what it did not measure.
+    sourceFiles: coverage?.sourceFiles ?? null,
+    unmeasured: coverage?.unmeasured ?? [],
+    note: coverage?.note ?? null
   },
   load: { p95Ms: load?.p95Ms ?? null, requests: load?.requests ?? 0, errors: load?.errors ?? 0 },
+  security: { proven: securityProven },
+  restore: { proven: restoreProven, tables: drill && drill.tables ? Object.keys(drill.tables).length : 0 },
   whatsNew: (readJson(whatsNewPath)?.items ?? [])
 };
 writeFileSync(out, JSON.stringify(status, null, 2));
