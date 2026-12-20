@@ -248,6 +248,20 @@ module.exports = async function handler(req, res) {
       seedQuery: 'select count(*)::int as n from listings'
     }));
   }
+  // the walkthrough recording that has been in the repo since the case study page landed
+  if (method === 'GET' && rawPath === '/demo/video') {
+    try {
+      const body = fs.readFileSync(nodePath.join(__dirname, '..', 'docs', 'walkthrough.mp4'));
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'video/mp4');
+      res.setHeader('Content-Length', body.length);
+      res.setHeader('Accept-Ranges', 'none');
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      return res.end(body);
+    } catch (e) {
+      return json(res, 404, { error: 'the recording is not in this build' });
+    }
+  }
   if (method === 'GET' && rawPath === '/demo') return html(res, DEMO_PAGE.page({ name: 'Sakana property search', nameAr: 'سكنى - عرض تجريبي موجّه', repo: 'https://github.com/moamen-altanahy/sakana-search' }));
   if (method === 'GET' && path.length <= 1 && STATIC_FILES[path[0] || ''] && serveStatic(res, path[0] || '')) return;
   try {
