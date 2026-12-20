@@ -17,6 +17,11 @@ const drill = readJson(arg('drill', 'drill.json'));
 const out = arg('out', 'status.json');
 const whatsNewPath = arg('whats-new', 'docs/whats-new.json');
 
+// The staging host is a second Vercel project on the staging branch, not a preview deployment.
+// It is only published when a stranger can actually open it, so it comes from --staging and is
+// left null otherwise - the row then reads "not deployed yet" instead of naming a dead host.
+const staging = arg('staging', process.env.STAGING_URL || null);
+
 // node --test prints its own summary block ("# pass 12" / "# fail 0"); when that log is given it
 // is the source of the counts, because the junit reporter cannot see a test that never started.
 function nodeTestCounts(path) {
