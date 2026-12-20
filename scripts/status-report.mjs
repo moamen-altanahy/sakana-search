@@ -89,6 +89,10 @@ const status = {
     functions: coverage?.total?.functions?.pct ?? null,
     lines: coverage?.total?.lines?.pct ?? null,
     files: coverage?.files ?? 0,
+    // how many source files exist, and which ones the suite never loaded: the percentage is only
+    // honest when the reader can see what it did not measure.
+    sourceFiles: coverage?.sourceFiles ?? null,
+    unmeasured: coverage?.unmeasured ?? [],
     note: coverage?.note ?? null
   },
   load: { p95Ms: load?.p95Ms ?? null, requests: load?.requests ?? 0, errors: load?.errors ?? 0 },

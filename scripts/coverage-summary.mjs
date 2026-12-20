@@ -5,8 +5,8 @@
 // still prints a table with "all files | 100.00 | 100.00 | 100.00" and no files above it - a number
 // that means "nothing was measured", not "everything was covered". In that case the percentages are
 // written as null and the status page shows Pending instead of a perfect score nobody earned.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 
 const [src = 'coverage.txt', out = 'coverage/coverage-summary.json'] = process.argv.slice(2);
 const text = readFileSync(src, 'utf8');
@@ -21,6 +21,25 @@ const pct = (i) => {
   return Number.isFinite(value) && cells[i] !== '' ? value : null;
 };
 
+// Node reports only the modules the test process actually loaded. A route or page the suite never
+// imports does not appear as 0% - it does not appear at all, so the percentage is of a subset
+// presented as the whole repo. Enumerate the source files and name the ones never loaded.
+function sourceFiles(dir, acc = []) {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) { sourceFiles(full, acc); continue; }
+    if (entry.endsWith('.js')) acc.push(relative('.', full));
+  }
+  return acc;
+}
+const sources = [...sourceFiles('lib'), ...sourceFiles('api')].sort();
+const rowPaths = fileRows.map((l) => {
+  const cell = l.split('|')[0].replace(/^#\s*/, '').trim();
+  return cell.replace(/^.*?\s/, '').trim();
+});
+const loaded = new Set(rowPaths.map((r) => r.replace(/^\.\//, '')));
+const unmeasured = sources.filter((f) => !loaded.has(f.replace(/^\.\//, '')));
+
 const measured = Boolean(allFiles) && fileRows.length > 0;
 const summary = {
   total: {
@@ -29,6 +48,8 @@ const summary = {
     functions: { pct: measured ? pct(3) : null }
   },
   files: fileRows.length,
+  sourceFiles: sources.length,
+  unmeasured,
   source: 'node --test --experimental-test-coverage',
   raw: allFiles.trim(),
   note: measured ? null : 'the coverage table had no file rows: no test file ran, so nothing was measured'
@@ -39,5 +60,6 @@ writeFileSync(out, JSON.stringify(summary, null, 2));
 if (!measured) {
   console.log('coverage summary: nothing measured (no file rows in the table); percentages left null');
 } else {
-  console.log(`coverage summary: ${fileRows.length} files, lines ${summary.total.lines.pct}%, branches ${summary.total.branches.pct}%, functions ${summary.total.functions.pct}%`);
+  console.log(`coverage summary: ${fileRows.length} of ${sources.length} source files loaded by the tests, lines ${summary.total.lines.pct}%, branches ${summary.total.branches.pct}%, functions ${summary.total.functions.pct}%`);
+  if (unmeasured.length) console.log(`  never loaded by the suite, so not measured: ${unmeasured.join(', ')}`);
 }
