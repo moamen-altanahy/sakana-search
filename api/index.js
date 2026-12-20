@@ -251,7 +251,7 @@ module.exports = async function handler(req, res) {
   // the walkthrough recording that has been in the repo since the case study page landed
   if (method === 'GET' && rawPath === '/demo/video') {
     try {
-      const body = fs.readFileSync(nodePath.join(__dirname, '..', 'docs', 'walkthrough.mp4'));
+      const body = fs.readFileSync(nodePath.join(__dirname, '..', 'docs', 'walkthrough-video.mp4'));
       res.statusCode = 200;
       res.setHeader('Content-Type', 'video/mp4');
       res.setHeader('Content-Length', body.length);
