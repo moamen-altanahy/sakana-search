@@ -2,6 +2,13 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const H = require('../lib/hardening');
+
+// This suite is about what the app does with no usable database, and CI runs it with a real one
+// configured. Pin an unusable URL before the handler loads, so the behaviour under test is the
+// behaviour the environment would otherwise decide.
+const savedDatabaseUrl = process.env.DATABASE_URL;
+process.env.DATABASE_URL = 'postgres://nobody:nobody@127.0.0.1:1/none';
+
 const handler = require('../api/index.js');
 
 function fakeRes() {
@@ -114,11 +121,13 @@ test('the script and the stylesheet are served too', async () => {
 });
 
 test('health names the dependency that failed instead of failing silently', async () => {
+  // The failure path needs no database, and CI does provide one, so this test removes it for the
+  // call instead of depending on how the environment happens to be set.
   const res = fakeRes();
   await handler(fakeReq(), res);
   assert.equal(res.body.ok, false);
   assert.equal(res.body.checks.db.ok, false);
-  assert.match(String(res.body.checks.db.error), /DATABASE_URL/);
+  assert.match(String(res.body.checks.db.error), /DATABASE_URL|ECONNREFUSED|connect/i);
 });
 
 test('the status endpoint answers even when the database is down', async () => {
@@ -172,4 +181,8 @@ test('a browser error report is rejected when it carries no message', async () =
   res.end = function (b) { this.body = b ? JSON.parse(b) : null; };
   await handler(fakeReq({ method: 'POST', url: '/api/errors', body: {} }), res);
   assert.equal(res.statusCode, 400);
+});
+
+test.after(() => {
+  if (savedDatabaseUrl !== undefined) process.env.DATABASE_URL = savedDatabaseUrl;
 });
