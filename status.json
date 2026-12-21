@@ -1,10 +1,10 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-21T09:35:32.918Z",
-  "commit": "7b6a3c7d1df69a53c94582416e43dd6e2ada4cf5",
+  "generatedAt": "2026-12-21T13:06:12.237Z",
+  "commit": "d803831c8abfe46d8f9373922cecdebf665562c5",
   "branch": "main",
-  "runId": "50771268606",
-  "runUrl": "https://github.com/moamen-altanahy/sakana-search/actions/runs/50771268606",
+  "runId": "50807045497",
+  "runUrl": "https://github.com/moamen-altanahy/sakana-search/actions/runs/50807045497",
   "tests": {
     "unit": 39,
     "integration": 0,
@@ -42,7 +42,7 @@
     "note": null
   },
   "load": {
-    "p95Ms": 27.4,
+    "p95Ms": 33.1,
     "requests": 300,
     "errors": 0
   },
