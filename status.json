@@ -1,29 +1,59 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-19T00:06:46.750Z",
-  "commit": "92af3110bcf9152232980720954633c59555d5db",
+  "generatedAt": "2026-12-21T04:29:22.396Z",
+  "commit": "5ce1187ca3ba28be836c513f6af1ec5bbe71f769",
   "branch": "main",
-  "runId": "50415380143",
-  "runUrl": "https://github.com/moamen-altanahy/sakana-search/actions/runs/50415380143",
+  "runId": "50728278322",
+  "runUrl": "https://github.com/moamen-altanahy/sakana-search/actions/runs/50728278322",
   "tests": {
-    "unit": 0,
+    "unit": 39,
     "integration": 0,
-    "e2e": 33,
-    "total": 33,
-    "passed": 33,
-    "failed": 3
+    "e2e": 47,
+    "total": 86,
+    "passed": 86,
+    "failed": 0,
+    "valid": true,
+    "reason": null
   },
   "coverage": {
-    "statements": 100,
-    "branches": 100,
-    "functions": 100,
-    "lines": 100
+    "statements": null,
+    "branches": 70.75,
+    "functions": 88.89,
+    "lines": 81.38,
+    "files": 12,
+    "sourceFiles": 15,
+    "unmeasured": [
+      "api/compare.js",
+      "api/demo-page.js",
+      "api/index.js",
+      "api/listing.js",
+      "api/listings.js",
+      "api/meta.js",
+      "api/shortlist.js",
+      "api/stats.js",
+      "lib/audit.js",
+      "lib/calc.js",
+      "lib/db.js",
+      "lib/demo-page.js",
+      "lib/hardening.js",
+      "lib/portfolio-kit.js",
+      "lib/status-page.js"
+    ],
+    "note": null
   },
   "load": {
-    "p95Ms": 26.6,
+    "p95Ms": 27.3,
     "requests": 300,
     "errors": 0
   },
+  "security": {
+    "proven": true
+  },
+  "restore": {
+    "proven": true,
+    "tables": 5
+  },
+  "staging": "https://sakana-search-staging.vercel.app",
   "whatsNew": [
     "صفحة حالة داخل التطبيق: عدد الاختبارات والتغطية وآخر تشغيل للبناء وزمن الاستجابة المقاس، كلها من تشغيل حقيقي لا من أرقام مكتوبة.",
     "فحص صحة عام /api/health يقيس قاعدة البيانات مع كل طلب ويرجع 503 لو اعتماد تعطّل.",
@@ -31,6 +61,10 @@
     "حد أقصى للطلبات لكل عنوان من متغيرات البيئة، وحد أضيق على الحفظ، مع 429 وRetry-After.",
     "سجل تدقيق في قاعدة البيانات لكل إضافة أو حذف في المحفوظات: من فعلها وأي عقار وأي طلب.",
     "تتبّع أخطاء داخلي: المتصفح يرسل الخطأ ويُحفظ في قاعدة البيانات ويظهر عدده في صفحة الحالة.",
-    "نسخ احتياطي مع اختبار استعادة حقيقي يقارن عدد الصفوف جدولًا بجدول."
+    "نسخ احتياطي مع اختبار استعادة حقيقي يقارن عدد الصفوف جدولًا بجدول.",
+    "صفحة الحالة بقت تسعة أقسام: قسم لكل بند في المعيار، وكل قسم بيقول Pending وسببه لو الدليل لسه مش موجود.",
+    "سجل التدقيق بقى مقفول: GET /api/audit محتاج مفتاح المسؤول، والجدول نفسه بيرفض التعديل والحذف عن طريق trigger، والاختبار الشامل بيثبت الرفض والصف مع بعض.",
+    "عرض تجريبي موجّه داخل التطبيق على /demo: كل زر بيبعت طلب حقيقي للـ API الحيّ ويطبع ردّه الحقيقي.",
+    "اختبار الاستعادة بقى بيرفض يشتغل لو نسخة pg_dump مش مطابقة لإصدار السيرفر، وبيقارن الجداول كلها صف بصف."
   ]
 }
