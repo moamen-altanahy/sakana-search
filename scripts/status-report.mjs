@@ -21,6 +21,7 @@ const whatsNewPath = arg('whats-new', 'docs/whats-new.json');
 // It is only published when a stranger can actually open it, so it comes from --staging and is
 // left null otherwise - the row then reads "not deployed yet" instead of naming a dead host.
 const staging = arg('staging', process.env.STAGING_URL || null);
+const liveUrl = arg('live', process.env.LIVE_URL || null);
 
 // node --test prints its own summary block ("# pass 12" / "# fail 0"); when that log is given it
 // is the source of the counts, because the junit reporter cannot see a test that never started.
@@ -77,6 +78,27 @@ const securityProven = Boolean(e2eLog && existsSync(e2eLog)
   && /SECURITY: refusal proven and audit row present/.test(readFileSync(e2eLog, 'utf8')));
 const restoreProven = Boolean(drill && drill.ok === true
   && drill.tables && Object.values(drill.tables).every((t) => t && t.match === true));
+
+// The 24-hour error count is runtime data: CI cannot know it, and typing a number would be a lie.
+// So the report reads it from the deployment that is serving, and records where and when it read it.
+// A failure is null with the reason, never a zero nobody measured.
+let errors24h = { count: null, measuredAt: null, source: null, reason: 'no live URL was given to the report' };
+if (liveUrl) {
+    const source = liveUrl.replace(/\/$/, '') + '/api/status';
+    try {
+        const res = await fetch(source, { signal: AbortSignal.timeout(8000), cache: 'no-store' });
+        const doc = await res.json();
+        const n = doc && typeof doc.errors24h === 'number' ? doc.errors24h : (doc && doc.live ? doc.live.errors24h : null);
+        if (typeof n === 'number') {
+            errors24h = { count: n, measuredAt: new Date().toISOString(), source: source };
+        } else {
+            errors24h.reason = 'the ops status answered without an error count';
+        }
+    } catch (e) {
+        errors24h.reason = 'the ops status could not be read: ' + String((e && e.name) || e).slice(0, 40);
+    }
+}
+
 const status = {
   generated: true,
   generatedAt: new Date().toISOString(),
@@ -104,6 +126,7 @@ const status = {
   security: { proven: securityProven },
   restore: { proven: restoreProven, tables: drill && drill.tables ? Object.keys(drill.tables).length : 0 },
   staging: staging || null,
+    errors24h: errors24h,
   whatsNew: (readJson(whatsNewPath)?.items ?? [])
 };
 writeFileSync(out, JSON.stringify(status, null, 2));
