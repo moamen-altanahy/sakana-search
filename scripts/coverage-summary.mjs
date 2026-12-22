@@ -13,7 +13,8 @@ const text = readFileSync(src, 'utf8');
 const lines = text.split('\n');
 // the spec reporter prefixes every line with a marker, so the match allows any short prefix
 const allFiles = lines.find((l) => /all files\s*\|/i.test(l)) || '';
-const fileRows = lines.filter((l) => /\|\s*\d/.test(l) && !/all files|file\s*\|\s*line %/i.test(l));
+const tableLines = lines.filter((l) => l.includes('|') && !/all files|file\s*\|\s*line %/i.test(l));
+const fileRows = tableLines.filter((l) => /\|\s*\d/.test(l));
 
 const cells = allFiles.split('|').map((c) => c.replace(/^#\s*/, '').trim());
 const pct = (i) => {
@@ -33,10 +34,19 @@ function sourceFiles(dir, acc = []) {
   return acc;
 }
 const sources = [...sourceFiles('lib'), ...sourceFiles('api')].sort();
-const rowPaths = fileRows.map((l) => {
-  const cell = l.split('|')[0].replace(/^#\s*/, '').trim();
-  return cell.replace(/^.*?\s/, '').trim();
-});
+// Node prints a directory line ("api", "lib") and then the files under it by bare name. The old
+// parser read the bare name and compared it with the full path, so nothing ever matched and every
+// source file was reported as never loaded - including the ones the table had just measured.
+const rowPaths = [];
+let dir = '';
+for (const l of tableLines) {
+  const cells = l.split('|');
+  const name = cells[0].replace(/^#\s*/, '').trim();
+  if (!name) continue;
+  const hasNumber = cells.slice(1, 4).some((c) => /^\s*\d/.test(c));
+  if (!hasNumber) { dir = name.replace(/\/$/, ''); continue; }
+  rowPaths.push(dir ? `${dir}/${name}` : name);
+}
 const loaded = new Set(rowPaths.map((r) => r.replace(/^\.\//, '')));
 const unmeasured = sources.filter((f) => !loaded.has(f.replace(/^\.\//, '')));
 
@@ -47,7 +57,7 @@ const summary = {
     branches: { pct: measured ? pct(2) : null },
     functions: { pct: measured ? pct(3) : null }
   },
-  files: fileRows.length,
+  files: rowPaths.filter((f) => f.startsWith('api/') || f.startsWith('lib/')).length,
   sourceFiles: sources.length,
   unmeasured,
   source: 'node --test --experimental-test-coverage',

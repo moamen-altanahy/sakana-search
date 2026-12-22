@@ -1,0 +1,267 @@
+TAP version 13
+# Subtest: with no key configured the route is shut, not open
+ok 1 - with no key configured the route is shut, not open
+  ---
+  duration_ms: 0.5976
+  type: 'test'
+  ...
+# Subtest: a configured key is required exactly
+ok 2 - a configured key is required exactly
+  ---
+  duration_ms: 0.20704
+  type: 'test'
+  ...
+# Subtest: the audit row keeps who, what, which record, where and which request
+ok 3 - the audit row keeps who, what, which record, where and which request
+  ---
+  duration_ms: 0.97702
+  type: 'test'
+  ...
+# Subtest: reading the log uses the same connection object and asks for the newest rows
+ok 4 - reading the log uses the same connection object and asks for the newest rows
+  ---
+  duration_ms: 0.202019
+  type: 'test'
+  ...
+# Subtest: stay total uses the minimum nights when the stay is shorter
+ok 5 - stay total uses the minimum nights when the stay is shorter
+  ---
+  duration_ms: 0.5976
+  type: 'test'
+  ...
+# Subtest: price per guest handles zero capacity
+ok 6 - price per guest handles zero capacity
+  ---
+  duration_ms: 0.23521
+  type: 'test'
+  ...
+# Subtest: value versus district median is a signed percentage
+ok 7 - value versus district median is a signed percentage
+  ---
+  duration_ms: 0.09187
+  type: 'test'
+  ...
+# Subtest: filters clamp and whitelist their inputs
+ok 8 - filters clamp and whitelist their inputs
+  ---
+  duration_ms: 1.237169
+  type: 'test'
+  ...
+# Subtest: unknown sort falls back and known sorts map to fixed SQL
+ok 9 - unknown sort falls back and known sorts map to fixed SQL
+  ---
+  duration_ms: 0.09766
+  type: 'test'
+  ...
+# Subtest: compare ids are numeric, capped and de-duplicated by slicing
+ok 10 - compare ids are numeric, capped and de-duplicated by slicing
+  ---
+  duration_ms: 0.75267
+  type: 'test'
+  ...
+# Subtest: page size is fixed so pagination is predictable
+ok 11 - page size is fixed so pagination is predictable
+  ---
+  duration_ms: 0.09619
+  type: 'test'
+  ...
+# Subtest: every response carries the security headers and a request id
+ok 12 - every response carries the security headers and a request id
+  ---
+  duration_ms: 7.666797
+  type: 'test'
+  ...
+# Subtest: an incoming request id is echoed back
+ok 13 - an incoming request id is echoed back
+  ---
+  duration_ms: 1.541539
+  type: 'test'
+  ...
+# Subtest: a malformed request id is replaced, not trusted
+ok 14 - a malformed request id is replaced, not trusted
+  ---
+  duration_ms: 1.5997
+  type: 'test'
+  ...
+# Subtest: an error answer carries the same request id
+ok 15 - an error answer carries the same request id
+  ---
+  duration_ms: 0.29837
+  type: 'test'
+  ...
+# Subtest: cors is answered for the app origin and refused for a foreign one
+ok 16 - cors is answered for the app origin and refused for a foreign one
+  ---
+  duration_ms: 2.229749
+  type: 'test'
+  ...
+# Subtest: the write budget allows 30 an hour and then answers 429
+ok 17 - the write budget allows 30 an hour and then answers 429
+  ---
+  duration_ms: 0.1803
+  type: 'test'
+  ...
+# Subtest: a section request returns one part of the payload
+ok 18 - a section request returns one part of the payload
+  ---
+  duration_ms: 0.61125
+  type: 'test'
+  ...
+# Subtest: an unknown section is a 400 that lists the sections that exist
+ok 19 - an unknown section is a 400 that lists the sections that exist
+  ---
+  duration_ms: 0.35488
+  type: 'test'
+  ...
+# Subtest: the page itself is served by the function, with its badge
+ok 20 - the page itself is served by the function, with its badge
+  ---
+  duration_ms: 0.34956
+  type: 'test'
+  ...
+# Subtest: the script and the stylesheet are served too
+ok 21 - the script and the stylesheet are served too
+  ---
+  duration_ms: 0.21995
+  type: 'test'
+  ...
+# Subtest: health names the dependency that failed instead of failing silently
+ok 22 - health names the dependency that failed instead of failing silently
+  ---
+  duration_ms: 4.121249
+  type: 'test'
+  ...
+# Subtest: the status endpoint answers even when the database is down
+ok 23 - the status endpoint answers even when the database is down
+  ---
+  duration_ms: 2.752818
+  type: 'test'
+  ...
+# Subtest: the status page is served at /status with the nine sections
+ok 24 - the status page is served at /status with the nine sections
+  ---
+  duration_ms: 52.01172
+  type: 'test'
+  ...
+# Subtest: the guided demo is served at /demo and calls the live API
+ok 25 - the guided demo is served at /demo and calls the live API
+  ---
+  duration_ms: 1.10084
+  type: 'test'
+  ...
+# Subtest: a browser error report is rejected when it carries no message
+ok 26 - a browser error report is rejected when it carries no message
+  ---
+  duration_ms: 0.26154
+  type: 'test'
+  ...
+# Subtest: the page has one row per item of the standard, in the client order
+ok 27 - the page has one row per item of the standard, in the client order
+  ---
+  duration_ms: 2.701149
+  type: 'test'
+  ...
+# Subtest: every row goes green when every piece of evidence is there
+ok 28 - every row goes green when every piece of evidence is there
+  ---
+  duration_ms: 1.27192
+  type: 'test'
+  ...
+# Subtest: row 1 reads Pending when the database does not answer
+ok 29 - row 1 reads Pending when the database does not answer
+  ---
+  duration_ms: 0.538969
+  type: 'test'
+  ...
+# Subtest: row 2 goes red on a failing test and Pending without a coverage report
+ok 30 - row 2 goes red on a failing test and Pending without a coverage report
+  ---
+  duration_ms: 0.70879
+  type: 'test'
+  ...
+# Subtest: row 3 needs a staging deployment as well as a run
+ok 31 - row 3 needs a staging deployment as well as a run
+  ---
+  duration_ms: 0.34406
+  type: 'test'
+  ...
+# Subtest: row 3 names the staging host and warns only where the host sleeps
+ok 32 - row 3 names the staging host and warns only where the host sleeps
+  ---
+  duration_ms: 0.11819
+  type: 'test'
+  ...
+# Subtest: row 4 stays Pending until the refusal and the audit row are proven
+ok 33 - row 4 stays Pending until the refusal and the audit row are proven
+  ---
+  duration_ms: 0.33854
+  type: 'test'
+  ...
+# Subtest: row 5 stays Pending without a load test number
+ok 34 - row 5 stays Pending without a load test number
+  ---
+  duration_ms: 0.29606
+  type: 'test'
+  ...
+# Subtest: row 6 needs the restore drill as well as the health check
+ok 35 - row 6 needs the restore drill as well as the health check
+  ---
+  duration_ms: 0.37002
+  type: 'test'
+  ...
+# Subtest: row 7 names the documentation that is missing
+ok 36 - row 7 names the documentation that is missing
+  ---
+  duration_ms: 0.338189
+  type: 'test'
+  ...
+# Subtest: row 8 states the count and not the file name
+ok 37 - row 8 states the count and not the file name
+  ---
+  duration_ms: 0.57474
+  type: 'test'
+  ...
+# Subtest: row 9 names what is missing when the video or the case study is not there
+ok 38 - row 9 names what is missing when the video or the case study is not there
+  ---
+  duration_ms: 0.36843
+  type: 'test'
+  ...
+# Subtest: an impossible test triple reads Pending with the reason, never the numbers
+ok 39 - an impossible test triple reads Pending with the reason, never the numbers
+  ---
+  duration_ms: 0.38366
+  type: 'test'
+  ...
+1..39
+# tests 39
+# suites 0
+# pass 39
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 326.060025
+# start of coverage report
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+# file                 | line % | branch % | funcs % | uncovered lines
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+# api                  |        |          |         | 
+#  index.js            |  37.33 |    63.74 |   45.00 | 32-33 56 60-64 73-79 81-92 94-109 111-131 133-144 146-159 161-168 170-203 205-226 253-264 268-278 294-296 299-304 308-310 312-315 317-325 327-338 346-352 355-358
+# lib                  |        |          |         | 
+#  audit.js            |  87.88 |    62.50 |   83.33 | 86-97
+#  calc.js             | 100.00 |    80.49 |  100.00 | 
+#  db.js               | 100.00 |    80.00 |  100.00 | 
+#  demo-page.js        | 100.00 |    44.44 |  100.00 | 
+#  hardening.js        | 100.00 |    91.67 |  100.00 | 
+#  portfolio-kit.js    |  64.16 |    42.31 |   62.50 | 13-19 26-40 46-47 73 95-100 102-111 113-118 121-135
+#  status-page.js      |  93.33 |    64.29 |   92.86 | 44-47 49-51 102-103 118-121 125-128 133-134
+# tests                |        |          |         | 
+#  audit.test.js       | 100.00 |    82.35 |  100.00 | 
+#  calc.test.js        | 100.00 |   100.00 |  100.00 | 
+#  hardening.test.js   | 100.00 |    86.11 |  100.00 | 
+#  status-page.test.js | 100.00 |    87.50 |  100.00 | 
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+# all files            |  80.77 |    70.79 |   88.34 | 
+# -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+# end of coverage report

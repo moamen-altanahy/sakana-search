@@ -1,0 +1,27 @@
+{
+  "total": {
+    "lines": {
+      "pct": 80.77
+    },
+    "branches": {
+      "pct": 70.79
+    },
+    "functions": {
+      "pct": 88.34
+    }
+  },
+  "files": 8,
+  "sourceFiles": 15,
+  "unmeasured": [
+    "api/compare.js",
+    "api/demo-page.js",
+    "api/listing.js",
+    "api/listings.js",
+    "api/meta.js",
+    "api/shortlist.js",
+    "api/stats.js"
+  ],
+  "source": "node --test --experimental-test-coverage",
+  "raw": "# all files            |  80.77 |    70.79 |   88.34 |",
+  "note": null
+}
