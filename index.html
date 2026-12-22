@@ -61,7 +61,15 @@ var style = document.createElement('style'); style.textContent = css;
 var btn = document.createElement('button');
 btn.className='pill'; btn.type='button';
 btn.setAttribute('aria-haspopup','dialog');
-btn.innerHTML = '<span class="dot"></span>v2 &middot; '+CFG.tests+' tests &middot; what changed';
+btn.innerHTML = '<span class="dot"></span>v2 &middot; <span data-tests>'+CFG.tests+' tests</span> &middot; what changed';
+// The count in this badge is a claim like any other, so it is replaced by the number CI
+// measured for this deployment instead of staying frozen at the day it was written.
+fetch('/status.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+  var t = (d.tests && d.tests.total) || (d.ci && d.ci.tests && d.ci.tests.total);
+  if (!t) return;
+  var el = root.querySelector('[data-tests]');
+  if (el) el.textContent = t + ' tests';
+}).catch(function () {});
 var wrap = document.createElement('div'); wrap.className='wrap';
 var panel = document.createElement('div'); panel.className='panel'; panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true');
 var axes = CFG.axes.map(function(a){ return '<div class="axis"><b>'+a.title+'</b><ul>'+a.points.map(function(p){return '<li>'+p+'</li>';}).join('')+'</ul></div>'; }).join('');
