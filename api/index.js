@@ -308,6 +308,11 @@ module.exports = async function handler(req, res) {
       await KIT.recordError(query, { ...body, userAgent: req.headers['user-agent'], requestId: rid });
       return json(res, 202, { stored: true });
     }
+    if (path[0] === 'audit' && path[1] === 'summary' && method === 'GET') {
+      // Public and redacted on purpose: a stranger can see that every write is recorded without
+      // holding the admin key. The rows themselves stay shut.
+      return json(res, 200, await AUDIT.summary(q));
+    }
     if (path[0] === 'audit' && method === 'GET') {
       // Staff only, and shut when no key is configured: an unset setting is not an open door.
       if (!AUDIT.adminConfigured()) {
