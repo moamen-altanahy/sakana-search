@@ -143,6 +143,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - name: Decide whether this push needs a deployment
+        id: gate
+        run: |
+          set -eo pipefail
+          changed=$(git show --name-only --pretty=format: HEAD | sed '/^$/d')
+          echo "files in this commit:"; printf '%s\n' "$changed"
+          if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qvE '^(docs/|README|LICENSE|.*\.md$)'; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "docs-only push: nothing to deploy, and no deployment is spent on it"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
       # The test job commits the status numbers back to the branch before this job starts. Take that
       # file into the deployment without moving off the triggering commit, so the bundle carries the
       # record of this run and the commit it names is the commit the host reports serving.
@@ -155,6 +167,7 @@ jobs:
           git status --short
           node -e "const s=require('./status.json'); console.log('status.json names', (s.ci&&s.ci.commit||s.commit||'?').slice(0,7))"
       - name: Deploy to production
+        if: steps.gate.outputs.deploy == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
