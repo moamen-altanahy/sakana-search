@@ -285,6 +285,11 @@ module.exports = async function handler(req, res) {
       return json(res, health.ok ? 200 : 503, health);
     }
     if (path[0] === 'status' && method === 'GET') {
+      // The 24-hour error count needs the sink table to exist; create it on first use rather than
+      // depending on a provisioning step that production never ran.
+      try {
+        await query(`CREATE TABLE IF NOT EXISTS error_events (id bigserial PRIMARY KEY, ts timestamptz NOT NULL DEFAULT now(), kind text, message text, url text, request_id text)`);
+      } catch (e) { /* the count below stays null and says so */ }
       const health = await KIT.healthPayload({ db: () => query('select 1') });
       return json(res, 200, await KIT.statusPayload({ health: health, query: query }));
     }
