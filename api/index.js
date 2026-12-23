@@ -316,7 +316,9 @@ module.exports = async function handler(req, res) {
     if (path[0] === 'audit' && path[1] === 'summary' && method === 'GET') {
       // Public and redacted on purpose: a stranger can see that every write is recorded without
       // holding the admin key. The rows themselves stay shut.
-      return json(res, 200, await AUDIT.summary(q));
+      // summary() takes a db object with a query method, like recent() below it, not the
+      // function itself: passing the function made every read of this route a 500.
+      return json(res, 200, await AUDIT.summary({ query }));
     }
     if (path[0] === 'audit' && method === 'GET') {
       // Staff only, and shut when no key is configured: an unset setting is not an open door.
