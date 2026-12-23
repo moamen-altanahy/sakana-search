@@ -1,10 +1,10 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-22T12:49:30.819Z",
-  "commit": "46d8c3e1cac7bcc5c232f6c5d43a7bc6c7bc8b0f",
+  "generatedAt": "2026-12-23T04:41:38.204Z",
+  "commit": "368fae91286d4f726ba639136bd01155ce1af6d6",
   "branch": "main",
-  "runId": "51061527882",
-  "runUrl": "https://github.com/moamen-altanahy/sakana-search/actions/runs/51061527882",
+  "runId": "51249141666",
+  "runUrl": "https://github.com/moamen-altanahy/sakana-search/actions/runs/51249141666",
   "tests": {
     "unit": 39,
     "integration": 0,
@@ -17,9 +17,9 @@
   },
   "coverage": {
     "statements": null,
-    "branches": 70.19,
-    "functions": 88.34,
-    "lines": 80.77,
+    "branches": 71.31,
+    "functions": 86.83,
+    "lines": 80.64,
     "files": 0,
     "sourceFiles": 15,
     "unmeasured": [
@@ -42,7 +42,7 @@
     "note": null
   },
   "load": {
-    "p95Ms": 29.9,
+    "p95Ms": 33,
     "requests": 300,
     "errors": 0
   },
@@ -54,6 +54,12 @@
     "tables": 5
   },
   "staging": "https://sakana-search-staging.vercel.app",
+  "errors24h": {
+    "count": null,
+    "measuredAt": null,
+    "source": null,
+    "reason": "the ops status answered without an error count"
+  },
   "whatsNew": [
     "صفحة حالة داخل التطبيق: عدد الاختبارات والتغطية وآخر تشغيل للبناء وزمن الاستجابة المقاس، كلها من تشغيل حقيقي لا من أرقام مكتوبة.",
     "فحص صحة عام /api/health يقيس قاعدة البيانات مع كل طلب ويرجع 503 لو اعتماد تعطّل.",
