@@ -105,6 +105,14 @@ test('row 5 stays Pending without a load test number', async () => {
   });
 });
 
+test('row 5 repeats the reason the load test gave for withholding a number', async () => {
+  const note = 'sample too small: 4 of 30 requests after the warm-up, so there is no percentile to publish';
+  await withStatusFile({ ...PROVEN, load: { p95Ms: null, requests: 4, samples: 4, note } }, async () => {
+    const html = await page.render({ ...base, staging: 'https://app-staging.vercel.app' });
+    assert.match(html, /Pending: sample too small: 4 of 30 requests/);
+  });
+});
+
 test('row 6 needs the restore drill as well as the health check', async () => {
   await withStatusFile({ ...PROVEN, restore: { proven: false } }, async () => {
     const html = await page.render({ ...base, staging: 'https://app-staging.vercel.app' });
