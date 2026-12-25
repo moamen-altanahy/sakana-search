@@ -1,25 +1,25 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-23T06:57:23.243Z",
-  "commit": "5f34503aa11b20fc3918bc7a737c8a43a783b5e6",
+  "generatedAt": "2026-12-25T06:01:42.925Z",
+  "commit": "4c1a8188b1886bd710dc01723e1d3effc9711bba",
   "branch": "main",
-  "runId": "51270822223",
-  "runUrl": "https://github.com/moamen-altanahy/sakana-search/actions/runs/51270822223",
+  "runId": "51736129033",
+  "runUrl": "https://github.com/moamen-altanahy/sakana-search/actions/runs/51736129033",
   "tests": {
-    "unit": 39,
+    "unit": 40,
     "integration": 0,
     "e2e": 47,
-    "total": 86,
-    "passed": 86,
+    "total": 87,
+    "passed": 87,
     "failed": 0,
     "valid": true,
     "reason": null
   },
   "coverage": {
     "statements": null,
-    "branches": 71.15,
-    "functions": 86.83,
-    "lines": 80.6,
+    "branches": 71.4,
+    "functions": 86.98,
+    "lines": 80.72,
     "files": 0,
     "sourceFiles": 15,
     "unmeasured": [
@@ -42,9 +42,13 @@
     "note": null
   },
   "load": {
-    "p95Ms": 37.2,
+    "p95Ms": 35.6,
     "requests": 300,
-    "errors": 0
+    "errors": 0,
+    "samples": 300,
+    "minSamples": 30,
+    "warmupMs": 42,
+    "note": null
   },
   "security": {
     "proven": true
@@ -55,10 +59,9 @@
   },
   "staging": "https://sakana-search-staging.vercel.app",
   "errors24h": {
-    "count": null,
-    "measuredAt": null,
-    "source": null,
-    "reason": "the ops status answered without an error count"
+    "count": 0,
+    "measuredAt": "2026-12-25T06:01:42.925Z",
+    "source": "https://sakana-search.vercel.app/api/status"
   },
   "whatsNew": [
     "صفحة حالة داخل التطبيق: عدد الاختبارات والتغطية وآخر تشغيل للبناء وزمن الاستجابة المقاس، كلها من تشغيل حقيقي لا من أرقام مكتوبة.",
