@@ -6,19 +6,32 @@
   "main": "server.js",
   "scripts": {
     "dev": "node server.js",
-    "test": "node --test tests/*.test.js",
+    "test": "jest",
     "db:init": "node scripts/init-db.js",
     "db:seed": "node scripts/seed.js",
-    "test:coverage": "node --test --experimental-test-coverage tests/*.test.js",
-    "test:e2e": "node tests/api.e2e.mjs",
+    "test:coverage": "jest --coverage --json --outputFile=test-results.json",
+    "test:e2e": "playwright test",
     "load": "node scripts/load-test.mjs",
     "drill": "node scripts/backup-restore-drill.mjs",
-    "status": "node scripts/status-report.mjs"
+    "status": "node scripts/status-report.mjs",
+    "build": "tsc -p tsconfig.json && node scripts/copy-build.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:unit": "jest"
   },
   "dependencies": {
     "pg": "^8.11.5"
   },
   "engines": {
     "node": "22.x"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "jest": "^29.7.0",
+    "jest-junit": "^17.0.0",
+    "ts-jest": "^29.4.16",
+    "typescript": "^5.9.3"
   }
 }

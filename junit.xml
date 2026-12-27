@@ -1,23 +1,91 @@
-<?xml version="1.0" encoding="utf-8"?>
-<testsuites>
-	<testcase name="stay total uses the minimum nights when the stay is shorter" time="0.000959" classname="test"/>
-	<testcase name="price per guest handles zero capacity" time="0.000242" classname="test"/>
-	<testcase name="value versus district median is a signed percentage" time="0.000139" classname="test"/>
-	<testcase name="filters clamp and whitelist their inputs" time="0.001456" classname="test"/>
-	<testcase name="unknown sort falls back and known sorts map to fixed SQL" time="0.000143" classname="test"/>
-	<testcase name="compare ids are numeric, capped and de-duplicated by slicing" time="0.000964" classname="test"/>
-	<testcase name="page size is fixed so pagination is predictable" time="0.000160" classname="test"/>
-	<testcase name="tests/hardening.test.js" time="0.044043" classname="test" failure="test failed">
-		<failure type="testCodeFailure" message="test failed">
-[Error: test failed] { code: 'ERR_TEST_FAILURE', failureType: 'testCodeFailure', cause: 'test failed', exitCode: 1, signal: null }
-		</failure>
-	</testcase>
-	<!-- tests 8 -->
-	<!-- suites 0 -->
-	<!-- pass 7 -->
-	<!-- fail 1 -->
-	<!-- cancelled 0 -->
-	<!-- skipped 0 -->
-	<!-- todo 0 -->
-	<!-- duration_ms 124.896133 -->
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="jest tests" tests="40" failures="0" errors="0" time="7.156">
+  <testsuite name="undefined" errors="0" failures="0" skipped="0" timestamp="2026-12-27T13:52:07" time="4.651" tests="15">
+    <testcase classname=" every response carries the security headers and a request id" name=" every response carries the security headers and a request id" time="0.038">
+    </testcase>
+    <testcase classname=" an incoming request id is echoed back" name=" an incoming request id is echoed back" time="0.011">
+    </testcase>
+    <testcase classname=" a malformed request id is replaced, not trusted" name=" a malformed request id is replaced, not trusted" time="0.01">
+    </testcase>
+    <testcase classname=" an error answer carries the same request id" name=" an error answer carries the same request id" time="0.003">
+    </testcase>
+    <testcase classname=" cors is answered for the app origin and refused for a foreign one" name=" cors is answered for the app origin and refused for a foreign one" time="0.017">
+    </testcase>
+    <testcase classname=" the write budget allows 30 an hour and then answers 429" name=" the write budget allows 30 an hour and then answers 429" time="0.018">
+    </testcase>
+    <testcase classname=" a section request returns one part of the payload" name=" a section request returns one part of the payload" time="0.007">
+    </testcase>
+    <testcase classname=" an unknown section is a 400 that lists the sections that exist" name=" an unknown section is a 400 that lists the sections that exist" time="0.042">
+    </testcase>
+    <testcase classname=" the page itself is served by the function, with its badge" name=" the page itself is served by the function, with its badge" time="0.017">
+    </testcase>
+    <testcase classname=" the script and the stylesheet are served too" name=" the script and the stylesheet are served too" time="0.04">
+    </testcase>
+    <testcase classname=" health names the dependency that failed instead of failing silently" name=" health names the dependency that failed instead of failing silently" time="0.002">
+    </testcase>
+    <testcase classname=" the status endpoint answers even when the database is down" name=" the status endpoint answers even when the database is down" time="0.006">
+    </testcase>
+    <testcase classname=" the status page is served at /status with the nine sections" name=" the status page is served at /status with the nine sections" time="0.004">
+    </testcase>
+    <testcase classname=" the guided demo is served at /demo and calls the live API" name=" the guided demo is served at /demo and calls the live API" time="0.001">
+    </testcase>
+    <testcase classname=" a browser error report is rejected when it carries no message" name=" a browser error report is rejected when it carries no message" time="0">
+    </testcase>
+  </testsuite>
+  <testsuite name="undefined" errors="0" failures="0" skipped="0" timestamp="2026-12-27T13:52:12" time="0.114" tests="7">
+    <testcase classname=" stay total uses the minimum nights when the stay is shorter" name=" stay total uses the minimum nights when the stay is shorter" time="0.002">
+    </testcase>
+    <testcase classname=" price per guest handles zero capacity" name=" price per guest handles zero capacity" time="0">
+    </testcase>
+    <testcase classname=" value versus district median is a signed percentage" name=" value versus district median is a signed percentage" time="0.001">
+    </testcase>
+    <testcase classname=" filters clamp and whitelist their inputs" name=" filters clamp and whitelist their inputs" time="0.002">
+    </testcase>
+    <testcase classname=" unknown sort falls back and known sorts map to fixed SQL" name=" unknown sort falls back and known sorts map to fixed SQL" time="0.001">
+    </testcase>
+    <testcase classname=" compare ids are numeric, capped and de-duplicated by slicing" name=" compare ids are numeric, capped and de-duplicated by slicing" time="0">
+    </testcase>
+    <testcase classname=" page size is fixed so pagination is predictable" name=" page size is fixed so pagination is predictable" time="0">
+    </testcase>
+  </testsuite>
+  <testsuite name="undefined" errors="0" failures="0" skipped="0" timestamp="2026-12-27T13:52:12" time="0.132" tests="14">
+    <testcase classname=" the page has one row per item of the standard, in the client order" name=" the page has one row per item of the standard, in the client order" time="0.002">
+    </testcase>
+    <testcase classname=" every row goes green when every piece of evidence is there" name=" every row goes green when every piece of evidence is there" time="0.001">
+    </testcase>
+    <testcase classname=" row 1 reads Pending when the database does not answer" name=" row 1 reads Pending when the database does not answer" time="0.001">
+    </testcase>
+    <testcase classname=" row 2 goes red on a failing test and Pending without a coverage report" name=" row 2 goes red on a failing test and Pending without a coverage report" time="0.006">
+    </testcase>
+    <testcase classname=" row 3 needs a staging deployment as well as a run" name=" row 3 needs a staging deployment as well as a run" time="0.002">
+    </testcase>
+    <testcase classname=" row 3 names the staging host and warns only where the host sleeps" name=" row 3 names the staging host and warns only where the host sleeps" time="0">
+    </testcase>
+    <testcase classname=" row 4 stays Pending until the refusal and the audit row are proven" name=" row 4 stays Pending until the refusal and the audit row are proven" time="0.001">
+    </testcase>
+    <testcase classname=" row 5 stays Pending without a load test number" name=" row 5 stays Pending without a load test number" time="0.001">
+    </testcase>
+    <testcase classname=" row 5 repeats the reason the load test gave for withholding a number" name=" row 5 repeats the reason the load test gave for withholding a number" time="0.001">
+    </testcase>
+    <testcase classname=" row 6 needs the restore drill as well as the health check" name=" row 6 needs the restore drill as well as the health check" time="0.001">
+    </testcase>
+    <testcase classname=" row 7 names the documentation that is missing" name=" row 7 names the documentation that is missing" time="0.001">
+    </testcase>
+    <testcase classname=" row 8 states the count and not the file name" name=" row 8 states the count and not the file name" time="0.001">
+    </testcase>
+    <testcase classname=" row 9 names what is missing when the video or the case study is not there" name=" row 9 names what is missing when the video or the case study is not there" time="0.001">
+    </testcase>
+    <testcase classname=" an impossible test triple reads Pending with the reason, never the numbers" name=" an impossible test triple reads Pending with the reason, never the numbers" time="0.001">
+    </testcase>
+  </testsuite>
+  <testsuite name="undefined" errors="0" failures="0" skipped="0" timestamp="2026-12-27T13:52:12" time="0.098" tests="4">
+    <testcase classname=" with no key configured the route is shut, not open" name=" with no key configured the route is shut, not open" time="0.001">
+    </testcase>
+    <testcase classname=" a configured key is required exactly" name=" a configured key is required exactly" time="0.001">
+    </testcase>
+    <testcase classname=" the audit row keeps who, what, which record, where and which request" name=" the audit row keeps who, what, which record, where and which request" time="0">
+    </testcase>
+    <testcase classname=" reading the log uses the same connection object and asks for the newest rows" name=" reading the log uses the same connection object and asks for the newest rows" time="0.001">
+    </testcase>
+  </testsuite>
 </testsuites>

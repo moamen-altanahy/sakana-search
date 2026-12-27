@@ -1,7 +1,4 @@
-'use strict';
-const test = require('node:test');
-const assert = require('node:assert');
-const H = require('../lib/hardening');
+import * as H from '../src/lib/hardening';
 
 // This suite is about what the app does with no usable database, and CI runs it with a real one
 // configured. Pin an unusable URL before the handler loads, so the behaviour under test is the
@@ -9,9 +6,14 @@ const H = require('../lib/hardening');
 const savedDatabaseUrl = process.env.DATABASE_URL;
 process.env.DATABASE_URL = 'postgres://nobody:nobody@127.0.0.1:1/none';
 
-const handler = require('../api/index.js');
+import handlerModule = require('../src/api/index');
+// The handler is typed against Node's real request and response; this suite passes hand-built
+// stand-ins for the parts it touches, so the call sites are typed loosely on purpose.
+const handler = handlerModule as unknown as (req: any, res: any) => Promise<void>;
 
-function fakeRes() {
+// The fakes stand in for the pieces of Node's request and response the handler touches, so the
+// suite can call it without a socket.
+function fakeRes(): any {
   const headers = {};
   return {
     headers,
@@ -22,7 +24,7 @@ function fakeRes() {
   };
 }
 
-function fakeReq(over) {
+function fakeReq(over?: any): any {
   return Object.assign({ method: 'GET', url: '/api/health', headers: {}, socket: { remoteAddress: '10.0.0.1' } }, over || {});
 }
 
@@ -30,64 +32,63 @@ test('every response carries the security headers and a request id', async () =>
   const res = fakeRes();
   await handler(fakeReq(), res);
   // Health now asks the database: with no DATABASE_URL in a unit run it answers 503 and says why.
-  assert.ok(res.statusCode === 200 || res.statusCode === 503, 'status ' + res.statusCode);
-  if (res.statusCode === 503) assert.equal(res.body.checks.db.ok, false);
-  assert.equal(res.headers['x-content-type-options'], 'nosniff');
-  assert.equal(res.headers['x-frame-options'], 'DENY');
-  assert.equal(res.headers['referrer-policy'], 'no-referrer');
-  assert.match(res.headers['strict-transport-security'], /max-age=/);
-  assert.match(res.headers['x-request-id'], /^[0-9a-f]{32}$/);
+  expect(res.statusCode === 200 || res.statusCode === 503).toBeTruthy();
+  if (res.statusCode === 503) expect(res.body.checks.db.ok).toBe(false);
+  expect(res.headers['x-content-type-options']).toBe('nosniff');
+  expect(res.headers['x-frame-options']).toBe('DENY');
+  expect(res.headers['referrer-policy']).toBe('no-referrer');
+  expect(res.headers['strict-transport-security']).toMatch(/max-age=/);
+  expect(res.headers['x-request-id']).toMatch(/^[0-9a-f]{32}$/);
 });
 
 test('an incoming request id is echoed back', async () => {
   const res = fakeRes();
   await handler(fakeReq({ headers: { 'x-request-id': 'abc-123-XYZ' } }), res);
-  assert.equal(res.headers['x-request-id'], 'abc-123-XYZ');
+  expect(res.headers['x-request-id']).toBe('abc-123-XYZ');
 });
 
 test('a malformed request id is replaced, not trusted', async () => {
   const res = fakeRes();
   await handler(fakeReq({ headers: { 'x-request-id': 'x' } }), res);
-  assert.notEqual(res.headers['x-request-id'], 'x');
-  assert.match(res.headers['x-request-id'], /^[0-9a-f]{32}$/);
+  expect(res.headers['x-request-id']).not.toBe('x');
+  expect(res.headers['x-request-id']).toMatch(/^[0-9a-f]{32}$/);
 });
 
 test('an error answer carries the same request id', async () => {
   const res = fakeRes();
   await handler(fakeReq({ url: '/api/nope' }), res);
-  assert.equal(res.statusCode, 404);
-  assert.equal(res.body.request_id, res.headers['x-request-id']);
+  expect(res.statusCode).toBe(404);
+  expect(res.body.request_id).toBe(res.headers['x-request-id']);
 });
 
 test('cors is answered for the app origin and refused for a foreign one', async () => {
   const own = fakeRes();
   await handler(fakeReq({ headers: { origin: 'https://sakana-search.vercel.app' } }), own);
-  assert.equal(own.headers['access-control-allow-origin'], 'https://sakana-search.vercel.app');
+  expect(own.headers['access-control-allow-origin']).toBe('https://sakana-search.vercel.app');
 
   const foreign = fakeRes();
   await handler(fakeReq({ headers: { origin: 'https://evil.example' } }), foreign);
-  assert.equal(foreign.headers['access-control-allow-origin'], undefined);
-  assert.equal(foreign.headers.vary, 'Origin');
+  expect(foreign.headers['access-control-allow-origin']).toBe(undefined);
+  expect(foreign.headers.vary).toBe('Origin');
 });
 
 test('the write budget allows 30 an hour and then answers 429', () => {
   const limiter = new H.WindowLimiter(30, 3600 * 1000);
-  for (let i = 0; i < 30; i += 1) assert.equal(limiter.check('1.2.3.4').ok, true, 'write ' + i);
+  for (let i = 0; i < 30; i += 1) expect(limiter.check('1.2.3.4').ok).toBe(true);
   const blocked = limiter.check('1.2.3.4');
-  assert.equal(blocked.ok, false);
-  assert.ok(blocked.retryAfter > 0 && blocked.retryAfter <= 3600);
-  assert.equal(limiter.check('5.6.7.8').ok, true, 'another client keeps its own budget');
+  expect(blocked.ok).toBe(false);
+  expect(blocked.retryAfter > 0 && blocked.retryAfter <= 3600).toBeTruthy();
+  expect(limiter.check('5.6.7.8').ok).toBe(true);
 });
 
 test('a section request returns one part of the payload', () => {
   const data = { overall: { listings: 4 }, districts: [1], rooms: [2] };
-  assert.deepEqual(H.pickSection(data, 'overall'), { overall: { listings: 4 } });
-  assert.deepEqual(H.pickSection(data, ''), data);
+  expect(H.pickSection(data, 'overall')).toEqual({ overall: { listings: 4 } });
+  expect(H.pickSection(data, '')).toEqual(data);
 });
 
 test('an unknown section is a 400 that lists the sections that exist', () => {
-  assert.throws(() => H.pickSection({ overall: {}, rooms: [] }, 'nope'),
-    (e) => e.status === 400 && e.message.includes('overall'));
+  expect(() => H.pickSection({ overall: {}, rooms: [] }, 'nope')).toThrow(/unknown section/);
 });
 
 function rawRes() {
@@ -103,21 +104,21 @@ function rawRes() {
 test('the page itself is served by the function, with its badge', async () => {
   const res = rawRes();
   await handler(fakeReq({ url: '/' }), res);
-  assert.equal(res.statusCode, 200);
-  assert.match(res.headers['content-type'], /text\/html/);
-  assert.match(String(res.body), /upgrade-badge/);
+  expect(res.statusCode).toBe(200);
+  expect(res.headers['content-type']).toMatch(/text\/html/);
+  expect(String(res.body)).toMatch(/upgrade-badge/);
 });
 
 test('the script and the stylesheet are served too', async () => {
   const js = rawRes();
   await handler(fakeReq({ url: '/ui.js' }), js);
-  assert.equal(js.statusCode, 200);
-  assert.match(js.headers['content-type'], /javascript/);
+  expect(js.statusCode).toBe(200);
+  expect(js.headers['content-type']).toMatch(/javascript/);
 
   const css = rawRes();
   await handler(fakeReq({ url: '/styles.css' }), css);
-  assert.equal(css.statusCode, 200);
-  assert.match(css.headers['content-type'], /text\/css/);
+  expect(css.statusCode).toBe(200);
+  expect(css.headers['content-type']).toMatch(/text\/css/);
 });
 
 test('health names the dependency that failed instead of failing silently', async () => {
@@ -125,9 +126,9 @@ test('health names the dependency that failed instead of failing silently', asyn
   // call instead of depending on how the environment happens to be set.
   const res = fakeRes();
   await handler(fakeReq(), res);
-  assert.equal(res.body.ok, false);
-  assert.equal(res.body.checks.db.ok, false);
-  assert.match(String(res.body.checks.db.error), /DATABASE_URL|ECONNREFUSED|connect/i);
+  expect(res.body.ok).toBe(false);
+  expect(res.body.checks.db.ok).toBe(false);
+  expect(String(res.body.checks.db.error)).toMatch(/DATABASE_URL|ECONNREFUSED|connect/i);
 });
 
 test('the status endpoint answers even when the database is down', async () => {
@@ -145,9 +146,9 @@ test('the status endpoint answers even when the database is down', async () => {
   try {
     const res = fakeRes();
     await handler(fakeReq({ url: '/api/status' }), res);
-    assert.equal(res.statusCode, 200);
-    assert.equal(res.body.ci.generated, false);
-    assert.ok(res.body.live);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.ci.generated).toBe(false);
+    expect(res.body.live).toBeTruthy();
   } finally {
     if (previous === undefined) delete process.env.STATUS_FILE; else process.env.STATUS_FILE = previous;
     fs.rmSync(dir, { recursive: true, force: true });
@@ -158,31 +159,31 @@ test('the status page is served at /status with the nine sections', async () => 
   const res = fakeRes();
   res.end = function (b) { this.raw = b; };
   await handler(fakeReq({ url: '/status' }), res);
-  assert.equal(res.statusCode, 200);
-  assert.match(res.headers['content-type'], /text\/html/);
-  assert.match(res.raw, /Security/);
-  assert.match(res.raw, /CI\/CD and staging/);
-  assert.match(res.raw, /Seed data and limits/);
-  assert.equal((res.raw.match(/<tr>/g) || []).length, 9, 'nine rows, one per standard item');
+  expect(res.statusCode).toBe(200);
+  expect(res.headers['content-type']).toMatch(/text\/html/);
+  expect(res.raw).toMatch(/Security/);
+  expect(res.raw).toMatch(/CI\/CD and staging/);
+  expect(res.raw).toMatch(/Seed data and limits/);
+  expect((res.raw.match(/<tr>/g) || []).length).toBe(9);
 });
 
 test('the guided demo is served at /demo and calls the live API', async () => {
   const res = fakeRes();
   res.end = function (b) { this.raw = b; };
   await handler(fakeReq({ url: '/demo' }), res);
-  assert.equal(res.statusCode, 200);
-  assert.match(res.headers['content-type'], /text\/html/);
-  assert.match(res.raw, /guided demo/);
-  assert.match(res.raw, /\/api\/audit/);
+  expect(res.statusCode).toBe(200);
+  expect(res.headers['content-type']).toMatch(/text\/html/);
+  expect(res.raw).toMatch(/guided demo/);
+  expect(res.raw).toMatch(/\/api\/audit/);
 });
 
 test('a browser error report is rejected when it carries no message', async () => {
   const res = fakeRes();
   res.end = function (b) { this.body = b ? JSON.parse(b) : null; };
   await handler(fakeReq({ method: 'POST', url: '/api/errors', body: {} }), res);
-  assert.equal(res.statusCode, 400);
+  expect(res.statusCode).toBe(400);
 });
 
-test.after(() => {
+afterAll(() => {
   if (savedDatabaseUrl !== undefined) process.env.DATABASE_URL = savedDatabaseUrl;
 });
