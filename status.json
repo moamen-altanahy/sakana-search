@@ -1,53 +1,57 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-25T06:01:42.925Z",
-  "commit": "4c1a8188b1886bd710dc01723e1d3effc9711bba",
+  "generatedAt": "2026-12-27T13:58:33.926Z",
+  "commit": "eef48ac25c7d0a153d7e52fbf971cfd80427f54f",
   "branch": "main",
-  "runId": "51736129033",
-  "runUrl": "https://github.com/moamen-altanahy/sakana-search/actions/runs/51736129033",
+  "runId": "52119041888",
+  "runUrl": "https://github.com/moamen-altanahy/sakana-search/actions/runs/52119041888",
   "tests": {
     "unit": 40,
     "integration": 0,
     "e2e": 47,
-    "total": 87,
-    "passed": 87,
+    "total": 94,
+    "passed": 94,
     "failed": 0,
+    "browser": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0
+    },
     "valid": true,
     "reason": null
   },
+  "typescript": {
+    "source": "src/",
+    "files": 19
+  },
   "coverage": {
-    "statements": null,
-    "branches": 71.4,
-    "functions": 86.98,
-    "lines": 80.72,
-    "files": 0,
-    "sourceFiles": 15,
+    "statements": 59.84,
+    "branches": 58.77,
+    "functions": 58.4,
+    "lines": 62.28,
+    "files": 9,
+    "sourceFiles": 19,
     "unmeasured": [
-      "api/compare.js",
-      "api/demo-page.js",
-      "api/index.js",
-      "api/listing.js",
-      "api/listings.js",
-      "api/meta.js",
-      "api/shortlist.js",
-      "api/stats.js",
-      "lib/audit.js",
-      "lib/calc.js",
-      "lib/db.js",
-      "lib/demo-page.js",
-      "lib/hardening.js",
-      "lib/portfolio-kit.js",
-      "lib/status-page.js"
+      "src/api/compare.ts",
+      "src/api/demo-page.ts",
+      "src/api/listing.ts",
+      "src/api/listings.ts",
+      "src/api/meta.ts",
+      "src/api/shortlist.ts",
+      "src/api/stats.ts",
+      "src/lib/http.ts",
+      "src/server.ts",
+      "src/ui.ts"
     ],
-    "note": null
+    "note": "10 of 19 source files were never loaded by the tests, so they are not in the percentage"
   },
   "load": {
-    "p95Ms": 35.6,
+    "p95Ms": 31.9,
     "requests": 300,
     "errors": 0,
     "samples": 300,
     "minSamples": 30,
-    "warmupMs": 42,
+    "warmupMs": 51.3,
     "note": null
   },
   "security": {
@@ -60,7 +64,7 @@
   "staging": "https://sakana-search-staging.vercel.app",
   "errors24h": {
     "count": 0,
-    "measuredAt": "2026-12-25T06:01:42.925Z",
+    "measuredAt": "2026-12-27T13:58:33.926Z",
     "source": "https://sakana-search.vercel.app/api/status"
   },
   "whatsNew": [
