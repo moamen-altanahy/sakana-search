@@ -14,6 +14,8 @@ const nodeTestLog = arg('node-test-log', null);
 const load = readJson(arg('load', 'load-results.json'));
 const e2eLog = arg('e2e-log', 'e2e.log');
 const drill = readJson(arg('drill', 'drill.json'));
+const playwright = readJson(arg('playwright', 'playwright-report.json'));
+const typescriptFiles = arg('typescript', null);
 const out = arg('out', 'status.json');
 const whatsNewPath = arg('whats-new', 'docs/whats-new.json');
 
@@ -63,9 +65,28 @@ if (existsSync(e2eLog)) {
     e2eParsed = true;
   }
 }
-const total = unit + unitFailed + e2ePassed + e2eFailed;
-const passed = unit + e2ePassed;
-const failed = unitFailed + e2eFailed;
+// The browser suite reports its own counts. A spec that the run skipped is counted as skipped and
+// named, so a deployment that cannot run one test never reads as a full pass.
+let browserPassed = 0;
+let browserFailed = 0;
+let browserSkipped = 0;
+if (playwright && Array.isArray(playwright.suites)) {
+  const walk = (suite) => {
+    for (const spec of suite.specs || []) {
+      for (const t of spec.tests || []) {
+        const status = t.results && t.results.length ? t.results[t.results.length - 1].status : t.status;
+        if (status === 'passed') browserPassed += 1;
+        else if (status === 'skipped') browserSkipped += 1;
+        else browserFailed += 1;
+      }
+    }
+    for (const child of suite.suites || []) walk(child);
+  };
+  for (const suite of playwright.suites) walk(suite);
+}
+const total = unit + unitFailed + e2ePassed + e2eFailed + browserPassed + browserFailed;
+const passed = unit + e2ePassed + browserPassed;
+const failed = unitFailed + e2eFailed + browserFailed;
 // A triple that cannot all be true is never published: the row reads Pending with this reason instead.
 const countsReason = (e2eLog && existsSync(e2eLog) && !e2eParsed)
     ? 'the end-to-end log has no RESULT line, so its counts are unknown'
@@ -108,7 +129,12 @@ const status = {
   runUrl: process.env.GITHUB_RUN_ID
     ? `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
     : null,
-  tests: { unit, integration: 0, e2e: e2ePassed, total, passed, failed, valid: countsReason === null, reason: countsReason },
+  tests: {
+    unit, integration: 0, e2e: e2ePassed, total, passed, failed,
+    browser: { passed: browserPassed, failed: browserFailed, skipped: browserSkipped },
+    valid: countsReason === null, reason: countsReason
+  },
+  typescript: typescriptFiles === null ? null : { source: 'src/', files: Number(typescriptFiles) },
   coverage: {
     // null, not 0: a coverage step that produced no table must not read as a measured number.
     statements: coverage?.total?.statements?.pct ?? null,

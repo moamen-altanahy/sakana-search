@@ -7,6 +7,7 @@ module.exports = {
   transform: {
     '^.+\\.ts$': ['ts-jest', { tsconfig: { module: 'commonjs', target: 'ES2022', strict: false, esModuleInterop: true } }],
   },
+  coverageReporters: ['text-summary', 'json-summary'],
   collectCoverageFrom: ['src/lib/**/*.ts', 'src/api/**/*.ts'],
   reporters: ['default', ['jest-junit', { outputDirectory: '.', outputName: 'junit.xml' }]],
 };

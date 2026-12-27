@@ -1,27 +1,11 @@
-{
-  "total": {
-    "lines": {
-      "pct": 80.77
-    },
-    "branches": {
-      "pct": 70.79
-    },
-    "functions": {
-      "pct": 88.34
-    }
-  },
-  "files": 8,
-  "sourceFiles": 15,
-  "unmeasured": [
-    "api/compare.js",
-    "api/demo-page.js",
-    "api/listing.js",
-    "api/listings.js",
-    "api/meta.js",
-    "api/shortlist.js",
-    "api/stats.js"
-  ],
-  "source": "node --test --experimental-test-coverage",
-  "raw": "# all files            |  80.77 |    70.79 |   88.34 |",
-  "note": null
+{"total": {"lines":{"total":700,"covered":436,"skipped":0,"pct":62.28},"statements":{"total":757,"covered":453,"skipped":0,"pct":59.84},"functions":{"total":125,"covered":73,"skipped":0,"pct":58.4},"branches":{"total":786,"covered":467,"skipped":0,"pct":59.41},"branchesTrue":{"total":0,"covered":0,"skipped":0,"pct":100}}
+,"/workspace/repos/sakana-search/src/api/index.ts": {"lines":{"total":269,"covered":93,"skipped":0,"pct":34.57},"functions":{"total":39,"covered":12,"skipped":0,"pct":30.76},"statements":{"total":289,"covered":96,"skipped":0,"pct":33.21},"branches":{"total":219,"covered":103,"skipped":0,"pct":47.03}}
+,"/workspace/repos/sakana-search/src/lib/audit.ts": {"lines":{"total":63,"covered":41,"skipped":0,"pct":65.07},"functions":{"total":16,"covered":8,"skipped":0,"pct":50},"statements":{"total":74,"covered":42,"skipped":0,"pct":56.75},"branches":{"total":79,"covered":41,"skipped":0,"pct":51.89}}
+,"/workspace/repos/sakana-search/src/lib/calc.ts": {"lines":{"total":38,"covered":37,"skipped":0,"pct":97.36},"functions":{"total":10,"covered":10,"skipped":0,"pct":100},"statements":{"total":40,"covered":39,"skipped":0,"pct":97.5},"branches":{"total":46,"covered":38,"skipped":0,"pct":82.6}}
+,"/workspace/repos/sakana-search/src/lib/db.ts": {"lines":{"total":12,"covered":11,"skipped":0,"pct":91.66},"functions":{"total":2,"covered":2,"skipped":0,"pct":100},"statements":{"total":12,"covered":11,"skipped":0,"pct":91.66},"branches":{"total":4,"covered":3,"skipped":0,"pct":75}}
+,"/workspace/repos/sakana-search/src/lib/demo-page.ts": {"lines":{"total":11,"covered":11,"skipped":0,"pct":100},"functions":{"total":3,"covered":3,"skipped":0,"pct":100},"statements":{"total":13,"covered":13,"skipped":0,"pct":100},"branches":{"total":10,"covered":5,"skipped":0,"pct":50}}
+,"/workspace/repos/sakana-search/src/lib/hardening.ts": {"lines":{"total":51,"covered":50,"skipped":0,"pct":98.03},"functions":{"total":8,"covered":8,"skipped":0,"pct":100},"statements":{"total":51,"covered":50,"skipped":0,"pct":98.03},"branches":{"total":40,"covered":33,"skipped":0,"pct":82.5}}
+,"/workspace/repos/sakana-search/src/lib/paths.ts": {"lines":{"total":15,"covered":13,"skipped":0,"pct":86.66},"functions":{"total":2,"covered":2,"skipped":0,"pct":100},"statements":{"total":16,"covered":14,"skipped":0,"pct":87.5},"branches":{"total":12,"covered":10,"skipped":0,"pct":83.33}}
+,"/workspace/repos/sakana-search/src/lib/portfolio-kit.ts": {"lines":{"total":113,"covered":69,"skipped":0,"pct":61.06},"functions":{"total":30,"covered":14,"skipped":0,"pct":46.66},"statements":{"total":127,"covered":71,"skipped":0,"pct":55.9},"branches":{"total":129,"covered":47,"skipped":0,"pct":36.43}}
+,"/workspace/repos/sakana-search/src/lib/status-page.ts": {"lines":{"total":128,"covered":111,"skipped":0,"pct":86.71},"functions":{"total":15,"covered":14,"skipped":0,"pct":93.33},"statements":{"total":135,"covered":117,"skipped":0,"pct":86.66},"branches":{"total":247,"covered":187,"skipped":0,"pct":75.7}}
 }

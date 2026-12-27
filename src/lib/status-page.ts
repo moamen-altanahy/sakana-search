@@ -14,7 +14,15 @@ export interface StatusDoc {
   branch?: string;
   runId?: string;
   runUrl?: string;
-  tests?: { total?: number; unit?: number; e2e?: number; failed?: number; valid?: boolean; reason?: string | null };
+  tests?: {
+    total?: number;
+    unit?: number;
+    e2e?: number;
+    failed?: number;
+    valid?: boolean;
+    reason?: string | null;
+    browser?: { passed?: number; failed?: number; skipped?: number };
+  };
   coverage?: { lines?: number | null; files?: number; sourceFiles?: number; unmeasured?: string[] };
   load?: { p95Ms?: number | null; requests?: number; note?: string | null };
   security?: { proven?: boolean };
@@ -188,7 +196,10 @@ export async function render(cfg?: RenderConfig): Promise<string> {
       ? `Pending: ${ci.tests.reason || 'the recorded test counts cannot all be true'}`
       : !tests
       ? 'Pending: no test run has been recorded for this deployment yet' + staleNote
-      : `${unit} unit + ${e2e} end-to-end passing${failed ? `, ${failed} failing` : ''} · `
+      : `${unit} unit + ${e2e} end-to-end passing`
+        + (ci.tests && ci.tests.browser ? ` + ${ci.tests.browser.passed} browser` + (ci.tests.browser.skipped ? ` (${ci.tests.browser.skipped} skipped on this deployment)` : '') : '')
+        + (failed ? `, ${failed} failing` : '')
+        + ' · '
         + (coverage === null
             ? 'coverage: Pending - the coverage step reported no table in this run'
             : `${coverage}% of lines over the ${covFiles} files the suite loads`

@@ -16,6 +16,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
@@ -48,14 +49,16 @@ jobs:
         run: |
           npm run db:init --if-present
           npm run db:seed --if-present
-      - name: Unit and integration tests with coverage
+      - name: Typecheck and build the TypeScript
         run: |
           set -eo pipefail
-          node --test --experimental-test-coverage \
-            --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=junit --test-reporter-destination=junit.xml \
-            tests/*.test.js 2>&1 | tee coverage.txt
-          node scripts/coverage-summary.mjs coverage.txt coverage/coverage-summary.json
+          npm run typecheck
+          npm run build
+      - name: Unit tests (Jest) with coverage
+        run: |
+          set -eo pipefail
+          npx jest --coverage --json --outputFile=test-results.json 2>&1 | tee jest.log
+          node scripts/coverage-report.mjs coverage/coverage-summary.json coverage/coverage-report.json
       - name: Start the app
         run: |
           node server.js > /tmp/app.log 2>&1 &
@@ -70,6 +73,14 @@ jobs:
         run: |
           set -eo pipefail
           node tests/api.e2e.mjs 2>&1 | tee e2e.log
+      - name: Install the browser for the UI suite
+        run: npx playwright install --with-deps chromium
+      - name: Browser suite against its own server
+        run: |
+          set -eo pipefail
+          # Its own server on its own port, started by playwright.config.ts: the browser suite must
+          # not share the write rate limiter with the API suite that just ran.
+          npx playwright test 2>&1 | tee playwright.log
       - name: Load test (p95 budget 2000 ms)
         env:
           LOAD_URL: http://127.0.0.1:3000/api/listings
@@ -104,9 +115,10 @@ jobs:
       - name: Write the status numbers from this run
         run: |
           node scripts/status-report.mjs \
-            --coverage coverage/coverage-summary.json \
+            --coverage coverage/coverage-report.json \
             --junit junit.xml \
-            --node-test-log coverage.txt \
+            --playwright playwright-report.json \
+            --typescript "$(find src -name '*.ts' | wc -l)" \
             --load load-results.json \
             --e2e-log e2e.log \
             --drill drill.json \
@@ -120,8 +132,11 @@ jobs:
           name: coverage-and-results
           path: |
             coverage/coverage-summary.json
-            coverage.txt
+            coverage/coverage-report.json
+            jest.log
             junit.xml
+            playwright.log
+            playwright-report.json
             e2e.log
             load-results.json
             drill.log
@@ -138,6 +153,7 @@ jobs:
 
   deploy:
     needs: test
+    timeout-minutes: 15
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
