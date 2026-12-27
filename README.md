@@ -5,12 +5,23 @@ Search, filter and compare real short-stay listings in Istanbul. Every number on
 - **Live app:** https://moamen-altanahy.github.io/sakana-search/
 - **API:** https://sakana-search.vercel.app/api/meta
 
+[![CI](https://github.com/moamen-altanahy/sakana-search/actions/workflows/ci.yml/badge.svg)](https://github.com/moamen-altanahy/sakana-search/actions/workflows/ci.yml)
+
+**Stack:** TypeScript (strict) · Node 22 · PostgreSQL 16 · Jest · Playwright
+**Tests:** 40 unit tests under Jest, 47 API end-to-end checks, 7 Playwright browser tests, all run on every push. The badge is the latest CI run; the app's own [/status](https://sakana-search.vercel.app/status) page prints the counts from that run.
+
 ## What it does
 
 1. **Search** — 910 listings filtered by district, price range, guest capacity, room type, superhost status and free text, sorted five ways, 12 per page.
 2. **Compare** — pick up to four listings and see price per night, total for a chosen number of nights (respecting each listing's minimum stay), price per guest, rating, capacity, the district median and how far the listing sits above or below it.
 3. **Saved** — a shortlist stored server-side in PostgreSQL, keyed to a visitor id kept in the browser. It survives a reload and a different device can be reached by the same id.
 4. **Districts** — market statistics computed with SQL: overall median and average nightly price, superhost count, average availability, median price per district and per room type.
+
+## Layout
+
+- `src/` — the TypeScript source: `src/lib/` (search maths, audit log, hardening, status page), `src/api/` (the routes the host deploys), `src/server.ts`, `src/ui.ts`.
+- `npm run build` compiles `src/` to the paths the app and the host already use (`lib/`, `api/`, `ui.js`, `server.js`), so the routing and the static output do not change.
+- `tests/` — Jest unit suites (`*.test.ts`), the API end-to-end suite (`api.e2e.mjs`) and the browser suite (`e2e/web.spec.ts`).
 
 ## Data
 
@@ -22,7 +33,7 @@ Search, filter and compare real short-stay listings in Istanbul. Every number on
 
 ## Core logic
 
-`lib/calc.js` — pure functions, no I/O:
+`src/lib/calc.ts` (compiled to `lib/calc.js`) — pure functions, no I/O:
 
 - `stayTotal(price, nights, minimumNights)` — a stay shorter than the minimum is priced at the minimum; otherwise price × nights.
 - `perGuest(total, accommodates)` — total ÷ capacity.

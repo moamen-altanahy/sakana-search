@@ -29,10 +29,12 @@ test('a filter narrows the results and the page says how many it found', async (
   expect(after).not.toBe(total);
 });
 
-test('an impossible price range returns an empty page, not an error', async ({ page }) => {
+test('a search that cannot match returns an empty page, not an error', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.listing').first()).toBeVisible();
-  await page.fill('#fMax', '1');
+  // The seed carries a listing priced 1.00 on purpose (a boundary case), so an impossible price is
+  // not a filter that returns nothing. A name no listing has is.
+  await page.fill('#fQ', 'zzzz-no-such-listing');
   await page.locator('#apply').click();
   await expect(page.locator('.empty')).toContainText('مفيش نتائج');
 });
@@ -80,7 +82,8 @@ test('the district tab shows market numbers, not placeholders', async ({ page })
 test('the status page reads its numbers from the CI record and the demo page calls the live API', async ({ page }) => {
   await page.goto('/status');
   await expect(page.getByRole('heading', { name: /Status - / })).toBeVisible();
-  await expect(page.locator('tr')).toHaveCount(10);
+  // Nine rows of the standard, one per item, in the client's order.
+  await expect(page.locator('tr')).toHaveCount(9);
 
   await page.goto('/demo');
   await expect(page.getByRole('heading', { name: /Guided demo/ })).toBeVisible();
