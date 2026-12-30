@@ -31,7 +31,10 @@ function serveStatic(res: ApiResponse, key: string): boolean {
     const body = fs.readFileSync(nodePath.join(ROOT, entry[0]));
     res.statusCode = 200;
     res.setHeader('Content-Type', entry[1]);
-    res.setHeader('Cache-Control', key === 'ui.js' || key === 'styles.css' ? 'public, max-age=300' : 'no-cache');
+    // The page is public and its figures come from a fixed dataset: a minute of cache keeps a
+    // repeat visit from rebuilding the same page, and stale-while-revalidate keeps it instant.
+    res.setHeader('Cache-Control', key === 'ui.js' || key === 'styles.css' ? 'public, max-age=300'
+      : 'public, max-age=60, stale-while-revalidate=300');
     res.end(body);
     return true;
   } catch (e) {
