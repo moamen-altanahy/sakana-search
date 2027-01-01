@@ -1,10 +1,10 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-30T19:36:20.547Z",
-  "commit": "ea61c8ebb4e4b489d5916242ba2f8b24ced3a717",
+  "generatedAt": "2027-01-01T10:17:25.366Z",
+  "commit": "8c576cd0b469f20fc87dfed2577cd781a0631000",
   "branch": "main",
-  "runId": "52824759532",
-  "runUrl": "https://github.com/moamen-altanahy/sakana-search/actions/runs/52824759532",
+  "runId": "53124377389",
+  "runUrl": "https://github.com/moamen-altanahy/sakana-search/actions/runs/53124377389",
   "tests": {
     "unit": 40,
     "integration": 0,
@@ -46,12 +46,12 @@
     "note": "10 of 19 source files were never loaded by the tests, so they are not in the percentage"
   },
   "load": {
-    "p95Ms": 34.7,
+    "p95Ms": 33.3,
     "requests": 300,
     "errors": 0,
     "samples": 300,
     "minSamples": 30,
-    "warmupMs": 52.8,
+    "warmupMs": 54.2,
     "note": null
   },
   "security": {
@@ -64,7 +64,7 @@
   "staging": "https://sakana-search-staging.vercel.app",
   "errors24h": {
     "count": 0,
-    "measuredAt": "2026-12-30T19:36:20.547Z",
+    "measuredAt": "2027-01-01T10:17:25.366Z",
     "source": "https://sakana-search.vercel.app/api/status"
   },
   "whatsNew": [
