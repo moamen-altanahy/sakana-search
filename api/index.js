@@ -63,7 +63,8 @@ function serveStatic(res, key) {
         const body = node_fs_1.default.readFileSync(node_path_1.default.join(ROOT, entry[0]));
         res.statusCode = 200;
         res.setHeader('Content-Type', entry[1]);
-        res.setHeader('Cache-Control', key === 'ui.js' || key === 'styles.css' ? 'public, max-age=300' : 'no-cache');
+        res.setHeader('Cache-Control', key === 'ui.js' || key === 'styles.css' ? 'public, max-age=300'
+            : 'public, max-age=60, stale-while-revalidate=300');
         res.end(body);
         return true;
     }
